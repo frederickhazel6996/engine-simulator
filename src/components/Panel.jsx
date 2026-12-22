@@ -10,6 +10,8 @@ const GROUPS = Object.entries(COMPS).reduce((g, [k, c]) => {
   (g[c.group] ??= []).push(k);
   return g;
 }, {});
+// Opened by double click there is no server to resolve /prompt, so link to the file beside this one.
+const PROMPT = location.protocol === 'file:' ? 'prompt.html' : '/prompt';
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 const LiveRows = ({ rows }) =>
@@ -90,6 +92,10 @@ function Home() {
           </div>
         ))}
       </dl>
+      <h3>Build your own</h3>
+      <p>
+        <a href={PROMPT}>See the prompt and how this was made</a>
+      </p>
       <h3>About this model</h3>
       <p className="note">
         An unofficial teaching model, built part by part in Blender. The engine follows the AMG GT’s M178: bore, stroke, bank angle, power

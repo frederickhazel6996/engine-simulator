@@ -1,0 +1,38 @@
+Build me an interactive Mercedes-AMG V8 that runs in my browser as a React app. I want to start it, rev it, drive it through the gears, and click any component to open it up and see how it works inside.
+
+PARTS
+- Model every part in Blender with Python scripts, so the detail is real geometry. If Blender isn't installed, use headless Blender (pip install bpy). It needs a matching Python version; Python 3.13 works for bpy 5.x.
+- Engine: AMG 4.0 L twin-turbo V8, 90 degrees, 83 mm bore, 92 mm stroke, both turbos inside the V.
+- Include the block, crankshaft, pistons, rods, heads, camshafts, valves, timing drive, turbos, intercoolers, injectors, ignition, oil and cooling systems, intake and exhaust.
+- Drivetrain: start clutch, 9-speed gearbox, propeller shaft, rear differential, half shafts, wheels and brakes.
+- Export the geometry compressed and load it with three.js.
+
+GEARBOX
+- Use AMG's 9-speed MCT: a wet start clutch and four planetary gearsets, with three of six clutches and brakes engaged in each gear.
+- Ratios 1 to 9: 5.35, 3.24, 2.25, 1.64, 1.21, 1.00, 0.86, 0.72, 0.60. Reverse 4.80. Final drive 2.82.
+- Sun/ring teeth: 46/98, 44/100, 37/83, 34/86.
+- Work out how the gearsets connect so the tooth counts reproduce those ratios. Turn every gear at its true speed and light up whichever clutches and brakes are holding.
+
+CONTROLS
+- Engine start/stop button, accelerator and brake pedals I can press and hold, R N D, and + and - paddles for manual shifting. Add keyboard shortcuts.
+- Rev counter, road speed and current gear.
+- Automatic shifting in D, kickdown, a rev limiter, and refusal of any downshift that would over-rev the engine.
+- Simulate torque, turbo boost, vehicle weight, grip and drag, so 0 to 60 mph takes about 3.8 seconds.
+- A dyno run that draws the power and torque curves.
+
+LOOKING INSIDE
+- Clicking a component opens it alone, with its pieces moving correctly, a slider to pull it apart, and a short plain-English explanation. Clicking a piece goes one level deeper.
+- Slow motion at 1/20 and 1/100 speed.
+- A cutaway view and a whole-powertrain view.
+
+SOUND
+- Generate it live with Web Audio, following rpm and throttle. Make it deep and heavy, with the uneven V8 burble.
+- Keep the start sound short and soft: a gentle crank, then the engine sound swells in. No buzzing, harsh noise or distortion.
+
+TECH AND QUALITY
+- React, Vite and three.js. Make it work on desktop and phone, in light and dark mode.
+- It must run with npm install and npm run dev, and also build to one HTML file that opens with a double-click.
+- Look up real specifications and tell me which numbers are published and which are your estimates.
+- Before you say it's done, test every gear up and down plus reverse, open every component, and look at screenshots to check that parts mesh and nothing overlaps.
+
+Start with a working engine and its controls, show me, then add the drivetrain and the remaining parts.

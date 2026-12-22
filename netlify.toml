@@ -1,0 +1,7 @@
+# The redirects that make /prompt work on refresh are in public/_redirects, which the build copies into dist.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

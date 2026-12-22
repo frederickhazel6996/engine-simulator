@@ -11,7 +11,15 @@ A Mercedes-AMG M178 V8 with AMG's 9-speed MCT planetary gearbox, in React and th
     npm install
     npm run dev
 
-The app opens in your browser and updates as you edit. `npm run build` makes a new `dist/index.html`.
+The app opens in your browser and updates as you edit. `npm run build` makes a new `dist/index.html` and `dist/prompt.html`.
+
+## The /prompt page
+
+`/prompt` shows the prompt for building an app like this, and how this one was made. It is its own small page (`prompt.html`, `src/prompt/`), so it opens without loading the engine. Edit the text in `src/prompt/prompt.txt`.
+
+## Put it on Netlify
+
+Connect the repository. `netlify.toml` sets the build command, the publish folder and the Node version, and makes `/prompt` work on refresh. Dragging a folder onto Netlify by hand also works: run `npm run build` and drop `dist`.
 
 ## Drive it
 

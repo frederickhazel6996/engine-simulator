@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build",
+    "build": "vite build && vite build --mode prompt",
     "preview": "vite preview --open"
   },
   "dependencies": {

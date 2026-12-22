@@ -1,0 +1,3 @@
+# Refreshing or opening a route directly must serve a page, not Netlify's 404.
+/prompt  /prompt.html  200
+/*       /index.html   200
