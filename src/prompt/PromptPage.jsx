@@ -49,6 +49,8 @@ const FOLLOW = [
   'The engine audio could be heavier.',
   "The engine sound is great, but I don't like the start sound. Make it short and soft.",
   "Change it to AMG's 9-speed gearbox.",
+  'Show the air, fuel, exhaust, oil and coolant moving. Let me break it and diagnose it, and add a tuning garage.',
+  'The blow-off valve should be softer and trail off with the boost I was holding.',
 ];
 
 export default function PromptPage() {

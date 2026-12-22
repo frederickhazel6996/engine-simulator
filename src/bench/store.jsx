@@ -1,6 +1,7 @@
 // Small external store: the 3D stage writes to it, React components subscribe to the slices they show.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createStage } from './stage.js';
+import { stockSetup } from './sim.js';
 
 function createStore(state) {
   const subs = new Set();
@@ -34,6 +35,12 @@ export const store = createStore({
   tune: 'gts',
   load: 0,
   sound: true,
+  mode: 'parts', // parts, flow, faults or garage
+  fluids: { air: true, fuel: true, exhaust: true, oil: true, water: true },
+  stop: null,
+  fault: null,
+  fixed: null,
+  setup: stockSetup('gts'),
   dyno: false,
   sprint: null,
   note: null,

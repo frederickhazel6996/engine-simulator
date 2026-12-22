@@ -34,15 +34,25 @@ Connect the repository. `netlify.toml` sets the build command, the publish folde
 
 Launch start: in D, hold the brake and the accelerator, then let go of the brake.
 
+## The tabs
+
+- **Parts** opens any component and takes it apart.
+- **Flow** turns the engine to glass and shows air, fuel, exhaust, oil and coolant moving with the throttle. Click a stop to fly there.
+- **Diagnose** gives you a mystery fault to find from the sound and the readings, or lets you study one of six faults. Each fault has its own sound and visible trouble, and the engine starts and revs by itself so you notice them.
+- **Garage** changes boost, turbo size, exhaust and rev limit, and compares power, 0 to 60 and 60 to 130 mph. Push a part past its limit and it breaks.
+
 ## Where things are
 
 - `src/bench/sim.js` engine, gearbox and road model (ratios, torque curves, shift points)
 - `src/bench/gearsets.js` how the four planetary gearsets turn in each gear
 - `src/bench/stage.js` the 3D scene and all moving parts
+- `src/bench/flow.js` the paths that air, fuel, exhaust, oil and coolant follow
+- `src/bench/faults.js` the faults, what fixes them, and what breaks when tuned too far
+- `src/bench/smoke.js` smoke and steam from failed parts
 - `src/bench/sound.js` engine and shift sound, made in code
 - `src/bench/parts.js` the text for each component
 - `src/bench/store.jsx` links the 3D side to React
 - `src/components/` the panels, dials, pedals and shifter
 - `src/assets/engine.bin` the Blender geometry, packed
 
-Unofficial teaching model. Power, torque and tyre size are published AMG GT figures. Gear ratios and final drive are the published AMG C 63 S figures. Drag, grip, pressures and temperatures are estimates.
+Unofficial teaching model. Power, torque and tyre size are published AMG GT figures. Gear ratios and final drive are the published AMG C 63 S figures. Drag, grip, pressures and temperatures are estimates, and so is everything the Garage and Diagnose tabs change.

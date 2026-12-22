@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { bench, useBench } from '../bench/store.jsx';
+import { bench, useBench, useFrame } from '../bench/store.jsx';
 import { COMPS } from '../bench/parts.js';
+import { FAULTS } from '../bench/faults.js';
 
 const Seg = ({ label, value, options, onPick }) => (
   <div className="seg" role="group" aria-label={label}>
@@ -22,7 +23,7 @@ function Slider({ label, ...props }) {
 }
 
 function Tools() {
-  const { view, scope, speed, explode, cut, unit } = useBench((s) => s);
+  const { view, scope, speed, explode, cut, unit, mode } = useBench((s) => s);
   const range = scope === 'car' ? { min: -160, max: 460 } : { min: -200, max: 260 };
   return (
     <div id="tools">
@@ -40,11 +41,15 @@ function Tools() {
       {!unit && (
         <Seg
           label="View"
-          value={view}
+          value={mode === 'flow' && view === 'xray' ? 'solid' : view}
           onPick={bench.view}
           options={[
-            ['solid', 'Solid'],
-            ['xray', 'X-ray'],
+            ...(mode === 'flow'
+              ? [['solid', 'Glass']]
+              : [
+                  ['solid', 'Solid'],
+                  ['xray', 'X-ray'],
+                ]),
             ['cut', 'Cutaway'],
           ]}
         />
@@ -101,6 +106,33 @@ function Hint() {
   );
 }
 
+// Warning lights, as the car would show them.
+const warning = (E) =>
+  E.state !== 'running' || E.sinceStart < 2
+    ? ''
+    : E.oilP < 0.8 || (E.has('oil') && E.oilP < 1.5)
+      ? 'Low oil pressure'
+      : E.water > 110
+        ? 'Engine too hot'
+        : E.fault && E.fault.id !== 'oil' && E.fault.id !== 'water'
+          ? 'Check engine'
+          : '';
+
+function Warning() {
+  const [text, set] = useState('');
+  useFrame((E) => {
+    const w = warning(E);
+    if (w !== text) set(w);
+  });
+  return (
+    text && (
+      <p id="warn" role="alert">
+        {text}
+      </p>
+    )
+  );
+}
+
 function Tip() {
   const tip = useBench((s) => s.tip),
     ref = useRef(null);
@@ -116,9 +148,32 @@ function Tip() {
   );
 }
 
+// Points at the failed part while you study a fault.
+function Mark() {
+  const fault = useBench((s) => s.fault),
+    ref = useRef(null);
+  useFrame(() => {
+    const at = ref.current && bench.mark();
+    if (!ref.current) return;
+    ref.current.hidden = !at;
+    if (at) ref.current.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+  });
+  return (
+    fault &&
+    !fault.broke &&
+    !fault.hidden && (
+      <div id="mark" ref={ref} hidden>
+        <i />
+        <span>{FAULTS[fault.id].tag(fault)}</span>
+      </div>
+    )
+  );
+}
+
 export default function Stage() {
   const canvas = useRef(null);
-  const { ready, progress, error, unit, sub, sound } = useBench((s) => s);
+  const { ready, progress, error, unit, sub, sound, mode, fault } = useBench((s) => s),
+    testing = mode === 'faults' && fault;
   useEffect(() => bench.attach(canvas.current), []);
   return (
     <main id="stage">
@@ -126,16 +181,24 @@ export default function Stage() {
       <div id="head">
         <h1>Mercedes-AMG 4.0 V8 biturbo, 9-speed</h1>
         <Hint />
+        <Warning />
       </div>
-      {unit && (
-        <button id="back" onClick={bench.back}>
-          {sub ? 'Back to ' + COMPS[unit.comp].name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : 'Back to all parts'}
+      {(unit || testing) && (
+        <button id="back" className={unit ? undefined : 'menu'} onClick={bench.back}>
+          {testing
+            ? unit
+              ? 'Back to the fault'
+              : 'All faults'
+            : sub
+              ? 'Back to ' + COMPS[unit.comp].name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
+              : 'Back to all parts'}
         </button>
       )}
       <button id="snd" aria-pressed={sound} onClick={bench.sound}>
         {sound ? 'Sound on' : 'Sound off'}
       </button>
       {ready && <Tools />}
+      <Mark />
       <Tip />
       {!ready && (
         <div id="load">

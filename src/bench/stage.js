@@ -2,12 +2,15 @@
 // React never touches three.js. It calls the functions returned here and reads the store.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Engine, TUNES, FIRE, lift, PEAK } from './sim.js';
+import { Engine, FIRE, lift, PEAK, buildTune, stockSetup } from './sim.js';
+import { createFlow } from './flow.js';
+import { createSmoke } from './smoke.js';
+import { BREAKS, FAULTS, SUSPECTS, bankOf } from './faults.js';
 import { LOCKED, MEMBER, MEMBERS, TEETH } from './gearsets.js';
 import { Sound } from './sound.js';
 import { COMPS } from './parts.js';
 import { loadPieces } from './pack.js';
-import { clip, uCut, uGlow, mat, mX, mG, mFade, hot, elementColour } from './materials.js';
+import { bad, pulseBad, clip, uCut, uGlow, mat, mX, mG, mFade, hot, elementColour } from './materials.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   D = Math.PI / 180;
@@ -31,7 +34,10 @@ export function createStage(store) {
     hover: null,
     theta: 0,
     turboA: 0,
+    flow: false,
+    fluids: { air: true, fuel: true, exhaust: true, oil: true, water: true },
   };
+  let flow, smoke;
   const ang = { out: 0, axle: 0, fan: 0 },
     mem = Object.fromEntries(MEMBERS.map((m) => [m, 0])), // angle of every sun, carrier and ring
     held = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, K: 0 }; // how far each clutch or brake is closed // shaft angles, and how far each gear's sleeve is home
@@ -190,6 +196,23 @@ export function createStage(store) {
     'airbox.base',
     'airbox.lid',
   ]);
+  // while following the flow, these turn to glass as well
+  const PIPES = new Set([
+    ...['runners', 'collector', 'flanges', 'gaskets'].map((k) => 'exhaust.' + k),
+    ...['core', 'tanks', 'water', 'hot_pipe', 'cold_pipe'].map((k) => 'cooler.' + k),
+    ...['throttle_body', 'sensor'].map((k) => 'intake.' + k),
+    ...['rail', 'lines', 'pump', 'feed'].map((k) => 'fuel.' + k),
+    ...['monolith', 'outlet'].map((k) => 'cat.' + k),
+    ...['centre', 'wastegate', 'clamps'].map((k) => 'turbo.' + k),
+    ...['swirl', 'baffles', 'hoses', 'cap'].map((k) => 'oiltank.' + k),
+    ...['core', 'tanks', 'hoses', 'shroud'].map((k) => 'radiator.' + k),
+    ...['tray', 'pump_body', 'pickup', 'filter'].map((k) => 'sump.' + k),
+    'airbox.filter',
+    'cover.coils',
+    'cover.oilcap',
+    'block.liners',
+    'block.caps',
+  ]);
   const WHOLE = new Set([
     'crank.shaft',
     'crank.bearings',
@@ -252,6 +275,7 @@ export function createStage(store) {
         m.userData.solid = n ? mat(n, false, u.comp === 'cat') : m.material;
         m.userData.cut = n && clipped ? mat(n, true, u.comp === 'cat') : m.userData.solid;
         m.userData.house = HOUSE.has(key);
+        m.userData.pipe = PIPES.has(key);
         m.material = m.userData.solid;
         r.meshes.push(m);
       }
@@ -457,6 +481,49 @@ export function createStage(store) {
       unit('wheel', (i ? mirror : mv)(s * 4.55, AXLE[1], AXLE[2]), V3(s * 3.4, 0, -5.6), side);
     }
     for (const u of units) u.g.updateMatrixWorld(true);
+    flow = createFlow(root);
+    smoke = createSmoke(scene, spot, () => floor.position.y);
+  }
+  // ---------- the part that has failed
+  let marked = null; // {u, objs, id}, in the unit that holds it
+  function markFault() {
+    const f = E.fault,
+      p = f && !f.broke && SUSPECTS[FAULTS[f.id].fix];
+    marked = null;
+    spots.clear();
+    if (!p) return;
+    const u = units.filter((q) => q.comp === p.comp)[p.bank ? bankOf(f) : 0];
+    let objs = u.objs.filter((r) => r.sub === p.sub);
+    if (f.id === 'misfire') objs = [objs[f.cyl % 4]];
+    marked = { u, objs, id: f.id };
+    pose();
+    root.updateMatrixWorld(true);
+  }
+  const shaking = (u, r) => marked && marked.u === u && E.state === 'running' && !S.unit && marked.objs.includes(r) && !calm;
+  // where effects come from, measured once per fault from the model itself
+  const spots = new Map(),
+    box3 = new THREE.Box3();
+  function spot(name, bank = 0) {
+    const key = name + bank;
+    if (!spots.has(key)) {
+      const pick = {
+        bad: () => marked?.objs,
+        tail: () => units.filter((u) => u.comp === 'cat')[bank].objs,
+        cover: () => units.filter((u) => u.comp === 'cover')[bank].objs,
+        steam: () => units.find((u) => u.comp === 'waterpump').objs,
+        drip: () => units.find((u) => u.comp === 'waterpump').objs,
+      }[name]();
+      if (!pick) return null;
+      box3.makeEmpty();
+      for (const r of pick) box3.expandByObject(r.o);
+      const c = box3.getCenter(V3());
+      if (name === 'tail') c.z = box3.min.z;
+      if (name === 'cover' || name === 'steam') c.y = box3.max.y;
+      if (name === 'drip') c.set(c.x, box3.min.y + 0.1, box3.max.z + 0.05);
+      if (name === 'bad' && marked.id === 'leak') c.x = bankOf(E.fault) ? box3.max.x : box3.min.x;
+      spots.set(key, c);
+    }
+    return spots.get(key);
   }
   // ---------- animation of every moving part
   const qx = new THREE.Quaternion(),
@@ -614,6 +681,17 @@ export function createStage(store) {
         }
         if (!moved) o.position.copy(r.pos);
         if (k) o.position.addScaledVector(r.ex, k);
+        if (shaking(u, r)) {
+          // loose parts rattle; a scraping pump wobbles as it turns
+          const t = performance.now() / 1000,
+            a =
+              { misfire: 0.012, leak: 0.012 + 0.02 * Math.min(1, E.turbo / 110), wastegate: 0.035 * (1 - 0.6 * E.throttle), water: 0.04 }[
+                marked.id
+              ] || 0;
+          o.position.x += a * Math.sin(t * 71);
+          o.position.y += a * Math.sin(t * 89 + 1);
+          if (marked.id === 'wastegate') o.position.z += a * Math.sin(t * 57);
+        }
       }
     }
     const tu = find('timing');
@@ -657,6 +735,7 @@ export function createStage(store) {
     road.t.offset.y = (road.t.offset.y + ((E.v * k * 10) / 30) * 4) % 1;
   }
   // ---------- what is shown
+  const studying = () => marked && !store.get().fault?.hidden;
   function dress() {
     const cut = S.view === 'cut' && !S.unit;
     uCut.value = cut ? 1 : 0;
@@ -677,9 +756,18 @@ export function createStage(store) {
           } else if (foc && S.sub && r.sub !== S.sub) {
             k = mG;
             shadow = false;
-          } else if (!S.unit && S.view === 'xray' && d.house) {
+          } else if (!S.unit && ((S.view === 'xray' && d.house) || (S.flow && S.view !== 'cut' && (d.house || d.pipe)))) {
             k = mX;
             shadow = pick = false;
+          } else if (!S.unit && studying() && marked.u === u) {
+            if (marked.objs.includes(r)) k = k.isMeshStandardMaterial ? bad(k) : k;
+            else if ((marked.id === 'oil' || marked.id === 'water') && !cut) {
+              k = mX; // see through to a part that sits inside
+              shadow = false;
+            }
+          } else if (!S.unit && !cut && studying() && marked.id === 'water' && u.comp === 'front') {
+            k = mX;
+            shadow = false;
           }
           if (S.hover && pick && S.hover.u === u && k !== mG && (!S.unit || S.hover.r.sub === r.sub) && k.isMeshStandardMaterial)
             k = hot(k);
@@ -690,6 +778,7 @@ export function createStage(store) {
     }
   }
   let fade = 0,
+    phone = false,
     fly = null;
   function frame(objs, dir, pad = 1.03) {
     // fit to the real outline as seen from dir, from a sample of vertices
@@ -727,7 +816,7 @@ export function createStage(store) {
       }
     const m = lo.map((l, k) => (l + hi[k]) / 2),
       c = V3().addScaledVector(rt, m[0]).addScaledVector(up, m[1]).addScaledVector(f, m[2]),
-      ty = Math.tan((cam.fov * D) / 2) * 0.8,
+      ty = Math.tan((cam.fov * D) / 2) * (phone ? 0.56 : 0.8),
       tx = Math.tan((cam.fov * D) / 2) * cam.aspect * 0.9;
     let d = 0.6;
     for (const q of P) d = Math.max(d, q[2] - m[2] + Math.max(Math.abs(q[0] - m[0]) / tx, Math.abs(q[1] - m[1]) / ty));
@@ -812,7 +901,12 @@ export function createStage(store) {
     measure(() => frame(shown(), homeDir()));
   }
   function back() {
-    if (S.sub) openUnit(S.unit);
+    if (!S.unit) {
+      if (store.get().mode === 'faults' && store.get().fault) api.menu();
+      return;
+    }
+    // a part opened to check it for a fault goes straight back to that fault
+    if (S.sub && !(store.get().mode === 'faults' && store.get().fault)) openUnit(S.unit);
     else closeUnit();
   }
   function ground() {
@@ -902,6 +996,10 @@ export function createStage(store) {
     R.setPixelRatio(tier ? 1 : Math.min(devicePixelRatio, 2));
     R.setSize(b.width, b.height, false);
     cam.aspect = b.width / b.height;
+    phone = b.width < 640;
+    // on a phone the buttons cover the lower part of the picture, so the engine sits a little higher
+    if (phone) cam.setViewOffset(b.width, b.height, 0, Math.min(44, b.height * 0.12), b.width, b.height);
+    else cam.clearViewOffset();
     cam.updateProjectionMatrix();
   }
   function ease(ms) {
@@ -915,7 +1013,8 @@ export function createStage(store) {
     }
   }
   function advance(dt) {
-    E.pedal = pedals.gas;
+    E.pedal = Math.max(pedals.gas, demoGas(dt));
+    if (marked) pulseBad(0.45 + 0.4 * Math.sin(performance.now() / 190));
     E.brakePedal = pedals.brake;
     for (let i = 0, n = Math.ceil(dt / 0.004); i < n; i++) E.step(dt / n);
     if (E.state === 'running' && E.sinceStart > 1.0) {
@@ -933,7 +1032,9 @@ export function createStage(store) {
     for (const e of E.events.splice(0)) {
       snd.event(e, E);
       if (['fire', 'stop', 'stall', 'up', 'down', 'clunk'].includes(e)) publish();
+      if (e === 'pop' && smoke && floor.visible) smoke.pop(E);
       if (e === 'sprint') publish({ sprint: E.t60 });
+      if (e === 'break') broke();
       if (e === 'deny') store.set({ note: { text: E.why, at: performance.now() } });
     }
     snd.update(E, dt);
@@ -957,11 +1058,14 @@ export function createStage(store) {
       mFade.uniforms.o.value = fade * 0.3;
       if (!fade) dress();
     }
+    if (flow) flow.update(dt, E, S, S.fluids, (E.rpm / 120) * S.speed > 5);
+    if (smoke) smoke.update(dt, E, !S.unit && S.ex < 0.05);
     if (!calm && !S.unit) {
       const a = E.rpm > 40 ? (0.0035 + 0.004 * E.boost) * (E.state === 'cranking' ? 2.4 : 1.25 - E.rpm / 9000) : 0,
         t = performance.now() / 1000;
-      root.rotation.z = a * 0.7 * Math.sin(t * (38 + E.rpm * 0.004));
-      root.position.y = a * 0.6 * Math.sin(t * 51);
+      jolt += ((E.fault ? E.kick : 0) - jolt) * Math.min(1, dt * 40);
+      root.rotation.z = a * 0.7 * Math.sin(t * (38 + E.rpm * 0.004)) + jolt * 0.03 * (0.75 + 0.25 * Math.sin(t * 61));
+      root.position.y = a * 0.6 * Math.sin(t * 51) - jolt * 0.035 * Math.sin(t * 47);
     } else {
       root.rotation.z = 0;
       root.position.y = 0;
@@ -993,8 +1097,223 @@ export function createStage(store) {
     draw();
   }
 
+  // ---------- faults and tuning
+  let setup = stockSetup('gts'),
+    jolt = 0,
+    demo = null;
+  // After you pick a fault the engine idles, revs twice and settles, so that you hear and see the problem at every speed.
+  // Touching a pedal takes over.
+  const DEMO = [
+    [2.6, 0],
+    [1.5, 0.5],
+    [1.9, 0],
+    [2.2, 0.85],
+    [1, 0],
+  ];
+  function demoGas(dt) {
+    if (!demo) return 0;
+    if (pedals.gas || pedals.brake || E.sel !== 'N' || E.pull || E.state === 'off') {
+      endDemo();
+      return 0;
+    }
+    if (E.state !== 'running' || E.sinceStart < 0.9) return 0;
+    demo.t += dt;
+    let t = demo.t;
+    for (const [len, gas] of DEMO) {
+      if (t < len) {
+        E.load = Math.max(store.get().load / 100, gas ? 0.3 : 0); // some load, so that the turbos have work to do
+        return gas;
+      }
+      t -= len;
+    }
+    endDemo();
+    return 0;
+  }
+  function endDemo() {
+    if (demo) E.load = store.get().load / 100;
+    demo = null;
+  }
+  // look at the engine from the side where the failed part sits
+  const SEE = {
+    misfire: [V3(0.7, 0.75, 0.9), 9.5, -0.5],
+    leak: [V3(0.75, 0.35, 1), 11],
+    wastegate: [V3(0.55, 0.6, 0.9), 8.5, -0.6],
+    oil: [V3(0.5, 0.5, 1), 14.5, -0.9],
+    water: [V3(0.45, 0.22, 1), 13, 0.45],
+    fuel: [V3(0.8, 0.5, -1), 13],
+  };
+  function lookAtFault() {
+    const [d, far, low = 0] = SEE[E.fault.id],
+      c = spot(E.fault.id === 'fuel' ? 'tail' : 'bad'),
+      v = d.clone();
+    if (c.x < -0.05) v.x *= -1;
+    const at = c.clone().lerp(V3(0, 1, 0), 0.6);
+    goTo([at.x, at.y - low, at.z], [v.x, v.y, v.z], phone ? far * 1.3 : far);
+  }
+  const showFault = (extra = {}) => {
+    const f = E.fault;
+    store.set({ fault: f && { ...f, tries: 0, msg: null, ...extra } });
+  };
+  function broke() {
+    demo = null;
+    markFault();
+    showFault();
+    store.set({
+      note: { text: BREAKS[E.fault.id].name, at: performance.now() },
+      mode: store.get().mode === 'faults' ? 'faults' : 'garage',
+      dyno: false,
+    });
+    S.flow = false;
+    if (S.unit) closeUnit();
+    dress();
+    publish();
+  }
+  const label = (id) => BREAKS[id] || FAULTS[id];
+  // fly to a spot on the engine, seen from dir
+  function goTo(at, dir, dist) {
+    const f = V3(...dir).normalize(),
+      c = V3(...at),
+      d = dist * Math.max(1, 1.15 / cam.aspect);
+    fly = { t: calm ? 1 : 0, p0: cam.position.clone(), t0: ctl.target.clone(), p1: c.clone().addScaledVector(f, d), t1: c };
+  }
+
   const api = {
     engine: E,
+    mode(m) {
+      if (S.unit) closeUnit();
+      if (m !== 'faults') endDemo();
+      const was = S.flow;
+      S.flow = m === 'flow';
+      if (S.flow) S.explode = 0;
+      store.set({ mode: m, dyno: false, stop: null, explode: Math.round(S.explode * 100) });
+      dress();
+      if (was && !S.flow) measure(() => frame(shown(), homeDir()));
+    },
+    fluid(k, only) {
+      const all = Object.keys(S.fluids);
+      S.fluids = only ? Object.fromEntries(all.map((q) => [q, q === k || k === 'all'])) : { ...S.fluids, [k]: !S.fluids[k] };
+      store.set({ fluids: S.fluids });
+    },
+    // a stop on a journey: [name, text, at, dir, dist, live, needs the whole powertrain]
+    stopAt(key, s) {
+      if (s[6] && S.scope !== 'car') api.scope('car');
+      store.set({ stop: key });
+      goTo(s[2], s[3], s[4]);
+    },
+    setFault(id, hidden = false) {
+      snd.init();
+      E.repair();
+      E.fault = { id, cyl: (Math.random() * 8) | 0, bank: Math.random() < 0.5 ? 0 : 1 };
+      E.starving = false;
+      // the car comes in warm, and with a dead water pump already on its way up
+      E.water = id === 'water' ? 95 : clamp(E.water, 88, 95);
+      showFault({ hidden });
+      store.set({ fixed: null, dyno: false });
+      if (S.unit) closeUnit();
+      S.explode = S.ex = 0;
+      markFault();
+      dress();
+      publish({ explode: 0 });
+      if (hidden) measure(() => frame(shown(), homeDir()));
+      else lookAtFault();
+      api.replay();
+    },
+    // start the engine if needed, then let it idle and rev
+    replay() {
+      snd.init();
+      if (E.state === 'off') E.start();
+      else if (E.sel !== 'N' && Math.abs(E.v) < 0.5) E.select('N');
+      demo = { t: 0 };
+      publish();
+    },
+    // back to the list of faults, with a healthy engine
+    menu() {
+      endDemo();
+      E.repair();
+      if (E.water > 100) E.water = 95;
+      if (S.unit) closeUnit();
+      markFault();
+      dress();
+      store.set({ fault: null, fixed: null, mode: 'faults' });
+      measure(() => frame(shown(), homeDir()));
+    },
+    // where to draw the label of the failed part, in pixels of the picture
+    mark() {
+      if (!marked || S.unit || !studying() || S.ex > 0.05) return null;
+      cam.updateMatrixWorld();
+      const v = spot('bad').clone().project(cam);
+      return v.z > 1 ? null : { x: ((v.x + 1) / 2) * box.clientWidth, y: ((1 - v.y) / 2) * box.clientHeight };
+    },
+    mystery() {
+      const last = E.fault?.id,
+        ids = Object.keys(FAULTS).filter((k) => k !== last);
+      api.setFault(ids[(Math.random() * ids.length) | 0], true);
+    },
+    reveal() {
+      store.set({ fault: { ...store.get().fault, hidden: false, gaveUp: true, msg: null } });
+      dress();
+      lookAtFault();
+      api.replay();
+    },
+    repair() {
+      const f = E.fault;
+      E.repair();
+      if (E.water > 100) E.water = 95;
+      endDemo();
+      markFault();
+      dress();
+      store.set({ fault: null, fixed: f && { id: f.id, tries: 0 } });
+    },
+    // swap one part for a new one, on the open unit's bank
+    replace(key) {
+      const f = E.fault,
+        p = SUSPECTS[key],
+        view = store.get().fault,
+        tries = (view?.tries || 0) + 1;
+      if (!f || !p) return;
+      if (FAULTS[f.id]?.fix === key && (!p.bank || !S.unit || (S.unit.flip ? 1 : 0) === bankOf(f))) {
+        const id = f.id;
+        E.repair();
+        if (E.water > 100) E.water = 95;
+        store.set({ fault: null, fixed: { id, tries, hidden: view.hidden }, mode: 'faults' });
+        markFault();
+        if (S.unit) closeUnit();
+        dress();
+        api.replay(); // the same revs again, now healthy
+        return;
+      }
+      const other = FAULTS[f.id]?.fix === key;
+      store.set({
+        fault: {
+          ...view,
+          tries,
+          msg: other
+            ? `The ${p.name} on this bank ${p.name.endsWith('s') ? 'are' : 'is'} fine. Check the other bank.`
+            : `The old ${p.name} ${p.name.endsWith('s') ? 'were' : 'was'} fine, and the problem is still there.`,
+        },
+      });
+    },
+    showPart(comp, sub, bank) {
+      const l = units.filter((u) => u.comp === comp),
+        u = comp === 'piston' ? l.find((q) => q.cyl === E.fault?.cyl) || l[0] : l[bank || 0] || l[0];
+      if (!u) return;
+      if (u.car && S.scope !== 'car') api.scope('car');
+      openUnit(u, sub && u.objs.some((r) => r.sub === sub) ? sub : null);
+    },
+    faultName: label,
+    setup(patch) {
+      setup =
+        patch.base && patch.base !== setup.base
+          ? { ...stockSetup(patch.base), turbo: setup.turbo, exhaust: setup.exhaust, limit: setup.limit }
+          : { ...setup, ...patch };
+      E.tune = buildTune(setup);
+      store.set({ setup, tune: setup.base });
+    },
+    stock() {
+      setup = stockSetup(setup.base);
+      E.tune = buildTune(setup);
+      store.set({ setup });
+    },
     // called by the canvas component; returns the clean-up function
     attach(canvas) {
       cv = canvas;
@@ -1087,8 +1406,7 @@ export function createStage(store) {
       publish();
     },
     tune(k) {
-      E.tune = TUNES[k];
-      store.set({ tune: k });
+      api.setup({ base: k });
     },
     load(v) {
       E.load = v / 100;
@@ -1132,6 +1450,9 @@ export function createStage(store) {
       publish();
     },
     explode(v) {
+      if (v && S.flow && !S.unit) {
+        store.set({ note: { text: 'The flow is hidden while the engine is pulled apart', at: performance.now() } });
+      }
       if (S.unit) S.openT = v / 100;
       else S.explode = v / 100;
       store.set({ explode: v });
@@ -1168,7 +1489,9 @@ export function createStage(store) {
       ang,
       mem,
       held,
-
+      get flow() {
+        return flow;
+      },
       advance,
       draw,
       dress,

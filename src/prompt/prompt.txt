@@ -25,9 +25,15 @@ LOOKING INSIDE
 - Slow motion at 1/20 and 1/100 speed.
 - A cutaway view and a whole-powertrain view.
 
+FLOW, FAULTS AND TUNING
+- A flow view: turn the housings to glass and run bright beads along the real pipes and ports for air, fuel, exhaust, oil and coolant. They speed up with the throttle, and each cylinder's beads move only while its valves are open.
+- A diagnose mode: a hidden fault (misfire, boost leak, stuck wastegate, failing oil pump, broken water pump or weak fuel pump) that I can hear, see and read on the gauges. Each one needs its own sound, clear even at idle (missed beats, hissing air, a rattle, ticking and knocking, scraping, coughing), and its own visible trouble (jolts, sparks, escaping air, smoke, drips and steam, flames). Picking a fault starts and revs the engine by itself. I find the bad part and replace it, or go back to the list of faults.
+- A tuning garage: boost, turbo size, exhaust and rev limit, compared with stock on power, torque, 0 to 60 and 60 to 130 mph. Show how close each part is to its limit, and break it if I go past.
+
 SOUND
 - Generate it live with Web Audio, following rpm and throttle. Make it deep and heavy, with the uneven V8 burble.
 - Keep the start sound short and soft: a gentle crank, then the engine sound swells in. No buzzing, harsh noise or distortion.
+- When I lift off the accelerator, the blow-off valve gives a soft sigh. The more boost I was holding, the longer it trails off.
 
 TECH AND QUALITY
 - React, Vite and three.js. Make it work on desktop and phone, in light and dark mode.

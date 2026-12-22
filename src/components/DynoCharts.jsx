@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { bench, useBench, useFrame } from '../bench/store.jsx';
-import { TUNES } from '../bench/sim.js';
+import { isStock, TUNES } from '../bench/sim.js';
 
-const X = (r) => 38 + ((r - 1500) / 5700) * 284;
-
-function Curve({ run, field, name, unit, max, step }) {
+// other: a second run to compare with, drawn behind in grey
+export function Curve({ run, other, field, name, unit, max, step, xMax = 7200 }) {
   const [over, setOver] = useState(null),
-    Y = (v) => 132 - (v / max) * 108;
+    Y = (v) => 132 - (v / max) * 108,
+    X = (r) => 38 + ((r - 1500) / (xMax - 1500)) * 284,
+    line = (l) => l.map((q, i) => (i ? 'L' : 'M') + X(q.rpm).toFixed(1) + ' ' + Y(q[field]).toFixed(1)).join('');
   const at =
     run.length &&
     (over != null
@@ -16,7 +17,7 @@ function Curve({ run, field, name, unit, max, step }) {
   for (let v = 0; v <= max; v += step) ticks.push(v);
   const move = (e) => {
     const b = e.currentTarget.getBoundingClientRect();
-    setOver(1500 + ((((e.clientX - b.left) / b.width) * 330 - 38) / 284) * 5700);
+    setOver(1500 + ((((e.clientX - b.left) / b.width) * 330 - 38) / 284) * (xMax - 1500));
   };
   return (
     <svg
@@ -34,18 +35,15 @@ function Curve({ run, field, name, unit, max, step }) {
           </text>
         </g>
       ))}
-      {[2, 3, 4, 5, 6, 7].map((r) => (
-        <text key={r} x={X(r * 1000)} y="149" textAnchor="middle">
-          {r}
-        </text>
-      ))}
-      <path
-        d={run.map((q, i) => (i ? 'L' : 'M') + X(q.rpm).toFixed(1) + ' ' + Y(q[field]).toFixed(1)).join('')}
-        fill="none"
-        stroke="var(--red)"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
+      {[2, 3, 4, 5, 6, 7, 8]
+        .filter((r) => r * 1000 <= xMax)
+        .map((r) => (
+          <text key={r} x={X(r * 1000)} y="149" textAnchor="middle">
+            {r}
+          </text>
+        ))}
+      {other && <path d={line(other)} fill="none" stroke="var(--dim)" strokeWidth="1.8" strokeDasharray="5 4" />}
+      <path d={line(run)} fill="none" stroke="var(--red)" strokeWidth="2.2" strokeLinejoin="round" />
       {at && <circle r="4.5" cx={X(at.rpm)} cy={Y(at[field])} fill="var(--red)" stroke="var(--pan2)" strokeWidth="2" />}
       <text className="v" x="38" y="13">
         {at
@@ -57,17 +55,22 @@ function Curve({ run, field, name, unit, max, step }) {
 }
 
 export default function DynoCharts() {
-  const tune = useBench((s) => s.tune),
+  const setup = useBench((s) => s.setup),
     [run, setRun] = useState(() => [...bench.engine.run]);
   useFrame((E) => {
     if (E.run.length !== run.length) setRun([...E.run]);
   });
+  const high = (k) => run.reduce((m, q) => Math.max(m, q[k]), 0),
+    xMax = setup.limit > 7300 ? 8000 : 7200;
   return (
     <section>
       <h2>Dyno pull</h2>
-      <p className="note">{TUNES[tune].name}. Full throttle from 1,500 to 7,050 rpm.</p>
-      <Curve run={run} field="nm" name="Torque" unit="Nm" max={800} step={200} />
-      <Curve run={run} field="ps" name="Power" unit="PS" max={600} step={200} />
+      <p className="note">
+        {TUNES[setup.base].name}
+        {isStock(setup) ? '' : ', tuned'}. Full throttle from 1,500 to {(setup.limit - 150).toLocaleString('en')} rpm.
+      </p>
+      <Curve run={run} field="nm" name="Torque" unit="Nm" max={high('nm') > 780 ? 1000 : 800} step={200} xMax={xMax} />
+      <Curve run={run} field="ps" name="Power" unit="PS" max={high('ps') > 590 ? 1000 : 600} step={200} xMax={xMax} />
       <p className="note">Engine speed in thousands of rpm.</p>
     </section>
   );

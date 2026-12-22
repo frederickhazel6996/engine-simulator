@@ -26,13 +26,58 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   lerp = (a, b, t) => a + (b - a) * t,
   W = Math.PI / 30;
 
+// ---------- tuning garage. A setup is what you choose; buildTune turns it into what the engine uses.
+// With the standard parts and boost, buildTune gives the published figures unchanged. The rest are estimates.
+export const TURBOS = {
+  small: { name: 'Small', from: 0.82, tau: 0.65, at: 0.93, cap: 600, spin: 1.07, heat: 1.05 },
+  std: { name: 'Standard', from: 1, tau: 1, at: 1, cap: 800, spin: 1, heat: 1 },
+  large: { name: 'Large', from: 1.5, tau: 1.75, at: 1.1, cap: 1150, spin: 0.84, heat: 0.96 },
+};
+export const EXHAUSTS = {
+  std: { name: 'Standard', top: 0, tau: 1, loud: 0 },
+  sport: { name: 'Sport', top: 0.025, tau: 0.94, loud: 0.5 },
+  race: { name: 'Straight pipe', top: 0.055, tau: 0.86, loud: 1 },
+};
+export const stockSetup = (base) => ({ base, boost: TUNES[base].boost, turbo: 'std', exhaust: 'std', limit: REDLINE });
+export const isStock = (s) => s.boost === TUNES[s.base].boost && s.turbo === 'std' && s.exhaust === 'std' && s.limit === REDLINE;
+const choke = (ps, cap) => (1 + (Math.max(0, ps) / cap) ** 7) ** (-1 / 7); // a turbo can only move so much air
+export function buildTune(s) {
+  const b = TUNES[s.base],
+    t = TURBOS[s.turbo],
+    x = EXHAUSTS[s.exhaust],
+    press = (1 + s.boost) / (1 + b.boost);
+  return {
+    ...b,
+    from: Math.max(1100, b.from * t.from * press ** 0.5),
+    to: b.to * t.at,
+    at: b.at * t.at,
+    boost: s.boost,
+    limit: s.limit,
+    setup: s,
+    base: b,
+    press,
+    cap: t.cap,
+    top: x.top,
+    loud: x.loud,
+    tau: t.tau * x.tau,
+    heat: t.heat,
+    spin: t.spin * (s.boost / b.boost) ** 0.42,
+  };
+}
 // full-load torque in Nm with the turbos fully spooled
 export function torqueFull(t, rpm) {
+  if (!t.setup) return curve(t, rpm);
+  const nm = curve(t, rpm) * t.press ** 0.92 * (1 + t.top * clamp(rpm / 6000)),
+    ps = (nm * rpm) / 7023.5,
+    own = (curve(t.base, rpm) * rpm) / 7023.5;
+  return (nm * choke(ps, t.cap)) / choke(own, TURBOS.std.cap);
+}
+function curve(t, rpm) {
   const peak = (t.ps * 7023.5) / t.at; // Nm at the power peak
   if (rpm < t.from) return lerp(t.nm * 0.46, t.nm, clamp((rpm - 700) / (t.from - 700)) ** 0.8);
   if (rpm < t.to) return t.nm;
   if (rpm < t.at) return lerp(t.nm, peak, (rpm - t.to) / (t.at - t.to));
-  return Math.max(0, peak * (1 - 0.9 * ((rpm - t.at) / t.at) - 1.6 * ((rpm - t.at) / t.at) ** 2));
+  return Math.max(0, peak * (1 - 1.0 * ((rpm - t.at) / t.at) - 1.6 * ((rpm - t.at) / t.at) ** 2));
 }
 export class Engine {
   constructor() {
@@ -55,12 +100,24 @@ export class Engine {
       cut: false,
       t: 0,
       theta: 0,
-      tune: TUNES.gts,
+      tune: buildTune(stockSetup('gts')),
+      fault: null, // {id, cyl, bank, broke}
+      strain: { piston: 0, valve: 0, turbo: 0, clutch: 0 }, // 1 is the most each part can take
+      damage: { piston: 0, valve: 0, turbo: 0, clutch: 0, bearing: 0 },
+      safe: false, // a test run on paper: nothing breaks
+      heldBoost: 0, // bar, just before the driver lifts off
+      fuelP: 0,
+      air: 0,
+      work: Array(8).fill(0),
       pull: null,
       run: [],
       glow: 0,
       events: [],
       sinceStart: 0,
+      cycles: 0, // engine cycles since the start
+      kick: 0, // 0 to 1: how hard the engine is being jolted right now by a fault
+      cough: 0, // 0 to 1: fuel missing right now
+      nextCough: 0,
       sel: 'N',
       gear: 0,
       v: 0,
@@ -78,6 +135,11 @@ export class Engine {
     });
   }
   start() {
+    if (this.fault?.id === 'bearing') {
+      this.why = 'The engine has seized. Repair it in the Garage or Diagnose tab';
+      this.events.push('deny');
+      return;
+    }
     if (this.state === 'off') {
       this.select('N');
       this.state = 'cranking';
@@ -93,6 +155,83 @@ export class Engine {
       this.locked = false;
       this.events.push('stop');
     }
+  }
+  repair() {
+    this.fault = null;
+    for (const k in this.damage) this.damage[k] = 0;
+  }
+  has(id) {
+    return this.fault?.id === id;
+  }
+  // cylinders that make no power: 0 to 7
+  get dead() {
+    const f = this.fault;
+    return !f ? [] : f.id === 'misfire' || f.id === 'piston' ? [f.cyl] : f.id === 'valve' ? [f.cyl, (f.cyl + 2) % 8] : [];
+  }
+  get bar() {
+    return this.boost * this.tune.boost;
+  }
+  // how hard each part is working, and the damage once it is past its limit
+  wear(dt, torque) {
+    const s = this.strain,
+      now = {
+        piston: ((1 + this.bar) / 3) ** 1.15 * this.tune.heat * clamp(this.throttle * 1.2) * (this.state === 'running' ? 1 : 0),
+        valve: (this.rpm / 7650) ** 4,
+        turbo: (this.turbo / 206) ** 2,
+        clutch: this.gear ? Math.max(0, torque) / 900 : 0,
+      };
+    for (const k in s) {
+      s[k] += (now[k] - s[k]) * Math.min(1, dt * 9);
+      if (now[k] > 1 && !this.safe && !this.fault) {
+        this.damage[k] += (now[k] - 1) * dt * 1.1;
+        if (this.damage[k] >= 1) this.breakPart(k);
+      }
+    }
+    if (this.has('oil') && this.rpm > 3000 && !this.safe) {
+      this.damage.bearing += ((this.rpm - 3000) / 4000) * dt * 0.05;
+      if (this.damage.bearing >= 1) this.breakPart('bearing');
+    }
+  }
+  // rough running: missed beats, coughs and an idle that will not settle. Returns how far the idle speed is pushed.
+  stumble(dt) {
+    const f = this.fault,
+      t = this.t;
+    if (!f || this.state !== 'running') {
+      this.kick = this.cough = 0;
+      return 0;
+    }
+    const was = this.cycles % 1;
+    this.cycles += (this.rpm / 120) * dt;
+    const at = this.cycles % 1,
+      calmer = clamp(1.25 - this.rpm / 5200, 0.25, 1);
+    if (this.dead.length) {
+      // the missing beat: the crank slows, then the next cylinder shoves it on
+      this.kick = Math.exp(-at * 5) * calmer;
+      if (at < was && Math.random() < 0.07 + 0.1 * this.throttle) this.events.push('pop'); // unburnt fuel lights in the exhaust
+      return -30 + 55 * Math.sin(t * 7.1) * Math.sin(t * 2.9);
+    }
+    if (f.id === 'fuel') {
+      const want = clamp((this.rpm * this.throttle - 1200) / 2600);
+      this.nextCough -= dt;
+      if (this.nextCough < 0) {
+        this.starving = !this.starving;
+        this.nextCough = this.starving ? 0.07 + Math.random() * (0.05 + 0.16 * want) : (0.1 + Math.random() * 0.22) * (want > 0.1 ? 1 : 5);
+        if (!this.starving && Math.random() < 0.25 + 0.5 * want) this.events.push('pop');
+      }
+      this.cough += ((this.starving ? 0.65 + 0.35 * want : 0) - this.cough) * Math.min(1, dt * 45);
+      this.kick = this.cough;
+      return 190 * Math.sin(t * 4.4) + 60 * Math.sin(t * 11.3); // it hunts up and down
+    }
+    // dry metal and loose parts shake at crank speed
+    this.kick =
+      ({ oil: 0.3, water: 0.22, wastegate: 0.12, leak: 0.1 }[f.id] || 0) * (0.5 + 0.5 * Math.sin(this.cycles * 4 * Math.PI)) * calmer;
+    return f.id === 'oil' ? 35 * Math.sin(t * 5) : 0;
+  }
+  breakPart(id) {
+    this.fault = { id, broke: true, cyl: (Math.random() * 8) | 0, bank: Math.random() < 0.5 ? 0 : 1 };
+    this.pull = null;
+    this.events.push('break');
+    if (id === 'bearing') this.stop();
   }
   startPull() {
     if (this.state !== 'running') return false;
@@ -140,7 +279,7 @@ export class Engine {
   shiftTo(to) {
     if (!(this.gear >= 1 && this.gear <= TOP) || this.shift || to < 1 || to > TOP || to === this.gear || this.state !== 'running')
       return false;
-    if (this.wheelRpm(to) > REDLINE - 100) {
+    if (this.wheelRpm(to) > this.tune.limit - 100) {
       this.why = 'Refused: that gear would over-rev the engine';
       this.events.push('deny');
       return false;
@@ -162,7 +301,7 @@ export class Engine {
     const g = this.gear,
       r = this.wheelRpm(),
       th = this.throttle,
-      up = 2100 + 4850 * th ** 1.3;
+      up = 2100 + (this.tune.limit - 2350) * th ** 1.3;
     if (th > 0.85 && g > 1 && r < 4200) {
       let k = g;
       while (k > 1 && this.wheelRpm(k - 1) < 6200) k--;
@@ -214,6 +353,7 @@ export class Engine {
     const g = RATIO[this.gear] * FINAL,
       wIn = ((dir * this.v) / TYRE) * g,
       w = this.rpm * W;
+    if (this.locked && this.has('clutch') && this.throttle > 0.25) this.locked = false;
     if (this.locked) {
       this.clutch = 1;
       this.coast(dt, dir * lim((T * g * ETA) / TYRE), MASS + (INERTIA * g * g) / TYRE ** 2);
@@ -239,6 +379,7 @@ export class Engine {
             this.tune.nm * clamp((this.rpm - 950) / 2300, 0, 1.25) ** 1.25 * (this.throttle > 0.03 ? 1 : 0),
           );
     if (this.throttle < 0.03 && !standing && wIn > w) cap = 90;
+    if (this.has('clutch')) cap = Math.min(cap, 170); // burnt plates slip
     let Tc = Math.max(-cap, Math.min(cap, (w - wIn) * 60));
     const F = lim((Tc * g * ETA) / TYRE);
     Tc = (F * TYRE) / (g * ETA);
@@ -255,6 +396,7 @@ export class Engine {
     if (this.pull) pedal = this.pull.phase === 'lift' ? 0 : 1;
     if (this.pull?.phase === 'settle') pedal = 0.35;
     if (this.kmh > 310) pedal = Math.min(pedal, 0.35);
+    if (this.water > 118) pedal = Math.min(pedal, 0.45); // too hot: the engine protects itself
     this.brake += (this.brakePedal - this.brake) * Math.min(1, dt * 16);
     this.throttle += (pedal - this.throttle) * Math.min(1, dt * 14);
     if (this.state === 'cranking') {
@@ -273,35 +415,48 @@ export class Engine {
       this.launch = false;
     }
     const cold = clamp((60 - this.water) / 45),
-      idle = IDLE + cold * 350;
+      idle = IDLE + cold * 350 + this.stumble(dt);
     // limiter
     const inGear = this.gear > 0;
-    if (this.rpm > (this.launch ? 3600 : REDLINE)) {
+    const top = T.limit;
+    if (this.rpm > (this.launch ? 3600 : top)) {
       if (!this.cut) this.events.push('limit');
       this.cut = true;
-    } else if (this.rpm < (this.launch ? 3500 : REDLINE - 170)) this.cut = false;
+    } else if (this.rpm < (this.launch ? 3500 : top - 170)) this.cut = false;
     const fuelOn =
       running &&
-      (!this.cut || (this.launch && this.rpm < REDLINE)) &&
+      (!this.cut || (this.launch && this.rpm < top)) &&
       !(this.throttle < 0.02 && this.rpm > (this.sinceStart < 0.7 ? 2100 : 1500));
     // air path: turbo speed follows exhaust energy, boost follows turbo speed
     const flow = this.launch ? 1 : clamp(this.rpm / T.from) ** 1.3,
       wantBoost = fuelOn
         ? clamp(this.throttle * 1.15 - 0.12) * Math.min(1, flow) * (this.pull ? 1 : inGear ? 1 : lerp(0.28, 1, clamp(this.load * 2.5)))
         : 0;
-    const tau = wantBoost > this.boost ? lerp(0.85, 0.22, clamp(this.rpm / 4500)) : 0.16;
+    // what a fault does to the boost: a leak or an open wastegate loses it, a broken turbo barely makes any
+    const lost = { leak: 0.42, wastegate: 0.38, turbo: 0.3 }[this.fault?.id] ?? 1,
+      goal = wantBoost * lost;
+    const tau = goal > this.boost ? lerp(0.85, 0.22, clamp(this.rpm / 4500)) * T.tau : 0.16;
     const was = this.boost;
-    this.boost += (wantBoost - this.boost) * Math.min(1, dt / tau);
+    this.boost += (goal - this.boost) * Math.min(1, dt / tau);
+    if (this.throttle > 0.5) this.heldBoost = this.bar;
     if (was > 0.22 && this.throttle < 0.25 && !this.vented) {
       this.vented = true;
       this.events.push('dump');
     }
     if (this.throttle > 0.5) this.vented = false;
     const wantTurbo = running
-      ? lerp(9, 186, Math.sqrt(clamp(this.boost)) * 0.86 + 0.14 * clamp(this.rpm / REDLINE) * this.throttle) + this.rpm * 0.0022
+      ? (lerp(
+          9,
+          186,
+          Math.sqrt(clamp(this.has('leak') ? (this.boost / lost) * 1.04 : this.boost)) * 0.86 +
+            0.14 * clamp(this.rpm / REDLINE) * this.throttle,
+        ) +
+          this.rpm * 0.0022) *
+        T.spin *
+        (this.has('turbo') ? 0.3 : 1)
       : 0;
     this.turbo += (wantTurbo - this.turbo) * Math.min(1, dt / (wantTurbo > this.turbo ? 0.2 : 0.7));
-    this.turbo = Math.min(186, this.turbo);
+    this.turbo = Math.min(186 * T.spin, this.turbo);
     // torque
     const full = torqueFull(T, this.rpm),
       na = Math.min(full, T.nm * 0.5 * (1 - 0.35 * clamp((this.rpm - 5500) / 2500)));
@@ -311,6 +466,13 @@ export class Engine {
       const air = clamp(this.throttle * 1.06) ** 0.8,
         wot = lerp(na, Math.max(full, na), this.boost);
       net = (wot + drag) * air * (1 - this.tcs) * (this.launch && this.cut ? 0.0 : 1);
+      const dead = this.dead.length;
+      net *= 1 - dead / 8;
+      if (this.has('fuel')) {
+        const want = clamp((this.rpm * this.throttle - 1900) / 3000); // the pump cannot keep up when much fuel is needed
+        net *= 1 - want * (0.25 + 0.7 * this.cough);
+      }
+      if (dead) net += dead * (18 + 0.05 * net) * Math.sin(this.t * this.rpm * 0.0524); // one missing beat every two turns
       const gov = clamp((idle - this.rpm) / 110 + 0.0);
       net += (drag + gov * 230) * (1 - air) * clamp((idle + 140 - this.rpm) / 140);
       if (this.sinceStart < 0.7) net += 330 * (1 - this.sinceStart / 0.7); // start-up flare
@@ -349,18 +511,27 @@ export class Engine {
       } else if (this.throttle < 0.1) this.timer = null;
     }
     this.power = (this.torque * this.rpm) / 7023.5;
+    this.wear(dt, shaft);
+    this.air = running ? (this.rpm / 7200) * (0.3 + 0.7 * clamp(this.throttle * 1.2)) * (1 + this.bar) * 0.68 * 1000 : 0; // kg per hour
     this.map = running ? lerp(lerp(0.33, 0.95, clamp(this.throttle * 1.3)), 1 + T.boost, this.boost) : 1;
+    const needP = running ? 55 + 145 * clamp(this.throttle * (0.4 + this.rpm / 5000)) : 0; // rail pressure, bar
+    this.fuelP +=
+      (needP * (this.has('fuel') ? 1 - 0.62 * clamp((this.rpm * this.throttle - 1200) / 2600) : 1) - this.fuelP) * Math.min(1, dt * 5);
+    const hit = running && fuelOn ? 1 : 0;
+    for (let i = 0; i < 8; i++) this.work[i] += ((this.dead.includes(i) ? 0 : hit) - this.work[i]) * Math.min(1, dt * 3);
     this.fuel = fuelOn ? (((net * this.rpm * W) / 1000) * 0.27) / 0.745 + 0.4 : 0; // litres per hour
     const heat = clamp((net * this.rpm) / (T.ps * 7023.5));
     this.egt += ((running ? 430 + 520 * Math.sqrt(heat) : 24) - this.egt) * Math.min(1, dt / (running ? 1.6 : 14));
     this.glow += ((this.boost * 0.75 + heat * 0.5) * (running ? 1 : 0) - this.glow) * Math.min(1, dt / (running ? 2.6 : 6));
     const warm = running ? 0.35 + heat * 2.2 : 0;
     this.water += running
-      ? ((this.water < 90 ? 1 : 0) * warm * 1.6 + (this.water > 90 ? -(this.water - 90 - heat * 8) * 0.2 : 0)) * dt * 2
+      ? this.has('water')
+        ? (this.water < 130 ? 0.9 + heat * 2.4 + this.rpm / 6000 : 0) * dt // no flow, so the heat stays in the engine
+        : ((this.water < 90 ? 1 : 0) * warm * 1.6 + (this.water > 90 ? -(this.water - 90 - heat * 8) * 0.2 : 0)) * dt * 2
       : -(this.water - 22) * dt * 0.004;
     this.oil += running ? (92 + heat * 24 - this.oil) * dt * 0.012 * (1 + heat * 3) : -(this.oil - 24) * dt * 0.003;
     const op = this.rpm < 60 ? 0 : clamp(1.2 + (this.rpm / 7200) * 4.4 - (this.oil - 90) * 0.008, 0, 6);
-    this.oilP += (op - this.oilP) * Math.min(1, dt * 4);
+    this.oilP += ((this.has('oil') ? op * 0.24 : op) - this.oilP) * Math.min(1, dt * 4);
   }
   stepPull(dt, shaft) {
     const p = this.pull;
@@ -376,7 +547,7 @@ export class Engine {
       if (!hold) this.rpm += 640 * dt;
       if (!hold && (this.run.length === 0 || this.rpm - this.run.at(-1).rpm > 45))
         this.run.push({ rpm: this.rpm, nm: shaft, ps: (shaft * this.rpm) / 7023.5 });
-      if (this.rpm >= 7050) {
+      if (this.rpm >= this.tune.limit - 150) {
         p.phase = 'lift';
         p.t = 0;
       }
@@ -416,3 +587,34 @@ export const lift = (d) => {
   return Math.abs(d) < HALF ? 0.105 * (0.5 + 0.5 * Math.cos((Math.PI * d) / HALF)) : 0;
 };
 export const PEAK = { in: 465, ex: 250 };
+
+// Runs a setup on paper: a dyno pull and a sprint, as fast as the computer can. Nothing breaks here; strain shows what would.
+export function predict(setup) {
+  const fresh = () => {
+    const E = new Engine();
+    Object.assign(E, { tune: buildTune(setup), safe: true, state: 'running', rpm: 900, sinceStart: 9, water: 90, oil: 92, oilP: 3 });
+    return E;
+  };
+  const strain = { piston: 0, valve: 0, turbo: 0, clutch: 0 },
+    go = (E, secs, until) => {
+      for (let i = 0; i < secs * 200 && !until?.(); i++) {
+        E.step(0.005);
+        for (const k in strain) strain[k] = Math.max(strain[k], E.strain[k]);
+      }
+    };
+  const a = fresh();
+  a.startPull();
+  go(a, 18, () => a.pull?.phase === 'lift');
+  const b = fresh();
+  b.select('D');
+  b.brakePedal = 1;
+  go(b, 0.4);
+  b.pedal = 1;
+  go(b, 1.6);
+  b.brakePedal = 0;
+  go(b, 14, () => b.t60);
+  let roll = 0; // 60 to 130 mph, where power matters more than grip
+  go(b, 40, () => ((roll += 0.005), b.v >= 58.12));
+  const best = (k) => a.run.reduce((m, q) => (q[k] > m[k] ? q : m));
+  return { setup, run: a.run, ps: best('ps'), nm: best('nm'), t60: b.t60, roll: b.v >= 58.12 ? roll : null, strain };
+}

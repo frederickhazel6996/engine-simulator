@@ -13,7 +13,7 @@ export const COMPS = {
     text: 'Two of these sit inside the V, between the cylinder banks. That “hot inside V” keeps the path from exhaust valve to turbine very short, so boost arrives sooner. Exhaust gas spins the turbine, the turbine spins the compressor on the same shaft, and the compressor packs more air into the engine.',
     live: [
       ['Shaft speed', (E) => n(E.turbo * 1000) + ' rpm'],
-      ['Boost', (E) => n(E.boost * E.tune.boost, 2) + ' bar'],
+      ['Boost', (E) => n(E.bar, 2) + ' bar'],
       ['Exhaust gas', (E) => n(E.egt) + ' °C'],
     ],
     subs: {
@@ -55,9 +55,9 @@ export const COMPS = {
     group: 'Air and boost',
     text: 'Compressing air heats it, and hot air is thin. Water-cooled cores bring the charge temperature back down between turbo and throttle, so each cylinder gets more oxygen and is less likely to knock.',
     live: [
-      ['Air in, about', (E) => n(28 + E.boost * 118) + ' °C'],
-      ['Air out, about', (E) => n(28 + E.boost * 17) + ' °C'],
-      ['Boost', (E) => n(E.boost * E.tune.boost, 2) + ' bar'],
+      ['Air in, about', (E) => n(28 + E.bar * 98) + ' °C'],
+      ['Air out, about', (E) => n(28 + E.bar * 14) + ' °C'],
+      ['Boost', (E) => n(E.bar, 2) + ' bar'],
     ],
     subs: {
       core: [

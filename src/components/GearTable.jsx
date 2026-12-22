@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { bench, useFrame } from '../bench/store.jsx';
-import { RATIO, REDLINE, REV, TOP, kmhAt } from '../bench/sim.js';
+import { RATIO, REV, TOP, kmhAt } from '../bench/sim.js';
 import { LOCKED } from '../bench/gearsets.js';
 
 const MAX = 200,
   GEARS = Array.from({ length: TOP }, (_, i) => i + 1),
-  top = (g) => Math.min(kmhAt(g, REDLINE), 310) / 1.609,
+  top = (g) => Math.min(kmhAt(g, bench.engine.tune.limit), 310) / 1.609,
   low = (g) => kmhAt(g, 2000) / 1.609;
 
 export default function GearTable() {

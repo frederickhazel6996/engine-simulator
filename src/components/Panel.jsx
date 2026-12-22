@@ -5,6 +5,16 @@ import { TUNES } from '../bench/sim.js';
 import PressureChart from './PressureChart.jsx';
 import DynoCharts from './DynoCharts.jsx';
 import GearTable from './GearTable.jsx';
+import FlowPanel from './FlowPanel.jsx';
+import FaultPanel, { Swap } from './FaultPanel.jsx';
+import GaragePanel from './GaragePanel.jsx';
+
+const MODES = [
+  ['parts', 'Parts', Home],
+  ['flow', 'Flow', FlowPanel],
+  ['faults', 'Diagnose', FaultPanel],
+  ['garage', 'Garage', GaragePanel],
+];
 
 const GROUPS = Object.entries(COMPS).reduce((g, [k, c]) => {
   (g[c.group] ??= []).push(k);
@@ -12,6 +22,8 @@ const GROUPS = Object.entries(COMPS).reduce((g, [k, c]) => {
 }, {});
 // Opened by double click there is no server to resolve /prompt, so link to the file beside this one.
 const PROMPT = location.protocol === 'file:' ? 'prompt.html' : '/prompt';
+// The page only exists beside the full app, not when index.html is copied elsewhere or shown inside another page.
+const HAS_PROMPT = window.self === window.top && (location.protocol !== 'file:' || location.pathname.endsWith('/index.html'));
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 const LiveRows = ({ rows }) =>
@@ -63,10 +75,8 @@ function TestBench() {
 }
 
 function Home() {
-  const dyno = useBench((s) => s.dyno);
   return (
     <>
-      {dyno && <DynoCharts />}
       <h2>Components</h2>
       <p>Open one to take it apart. The engine keeps running while you look.</p>
       {Object.entries(GROUPS).map(([g, keys]) => (
@@ -92,10 +102,14 @@ function Home() {
           </div>
         ))}
       </dl>
-      <h3>Build your own</h3>
-      <p>
-        <a href={PROMPT}>See the prompt and how this was made</a>
-      </p>
+      {HAS_PROMPT && (
+        <>
+          <h3>Build your own</h3>
+          <p>
+            <a href={PROMPT}>See the prompt and how this was made</a>
+          </p>
+        </>
+      )}
       <h3>About this model</h3>
       <p className="note">
         An unofficial teaching model, built part by part in Blender. The engine follows the AMG GT’s M178: bore, stroke, bank angle, power
@@ -108,13 +122,14 @@ function Home() {
 }
 
 function Part({ unit, sub }) {
+  const testing = useBench((s) => s.mode === 'faults' && s.fault);
   const c = COMPS[unit.comp],
     s = sub && c.subs[sub];
   const siblings = useMemo(() => bench.siblings(unit), [unit]);
   return (
     <>
       <nav className="crumb" aria-label="Where you are">
-        <button onClick={bench.home}>All parts</button>
+        <button onClick={bench.home}>{testing ? 'Back to the fault' : 'All parts'}</button>
         {'/ '}
         {s ? (
           <>
@@ -129,6 +144,7 @@ function Part({ unit, sub }) {
           </span>
         )}
       </nav>
+      <Swap unit={unit} />
       <h2>{s ? s[0] : c.name}</h2>
       <p>{s ? s[1] : c.text}</p>
       <LiveRows rows={c.live} />
@@ -152,14 +168,31 @@ function Part({ unit, sub }) {
 }
 
 export default function Panel() {
-  const { unit, sub } = useBench((s) => s),
+  const { unit, sub, mode, dyno, fault } = useBench((s) => s),
+    Mode = MODES.find((m) => m[0] === mode)[2],
     ref = useRef(null);
   useEffect(() => {
     ref.current.scrollTop = 0;
-  }, [unit, sub]);
+  }, [unit, sub, mode, dyno, fault?.id]);
   return (
-    <aside id="panel" ref={ref}>
-      {unit ? <Part unit={unit} sub={sub} /> : <Home />}
+    <aside id="panel">
+      <nav id="modes" aria-label="What to do">
+        {MODES.map(([k, name]) => (
+          <button key={k} aria-current={mode === k ? 'page' : undefined} onClick={() => bench.mode(k)}>
+            {name}
+          </button>
+        ))}
+      </nav>
+      <div id="page" ref={ref}>
+        {unit ? (
+          <Part unit={unit} sub={sub} />
+        ) : (
+          <>
+            {dyno && <DynoCharts />}
+            <Mode />
+          </>
+        )}
+      </div>
     </aside>
   );
 }

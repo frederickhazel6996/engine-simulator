@@ -92,6 +92,20 @@ export const hot = (m) => {
   }
   return hi.get(m);
 };
+// the part that has failed, shown while you study a fault. Its glow pulses.
+const badOnes = new Map();
+export const bad = (m) => {
+  if (!badOnes.has(m)) {
+    const h = m.clone();
+    h.onBeforeCompile = m.onBeforeCompile;
+    h.customProgramCacheKey = m.customProgramCacheKey;
+    h.clippingPlanes = m.clippingPlanes;
+    h.emissive = new THREE.Color(0xff3b1f);
+    badOnes.set(m, h);
+  }
+  return badOnes.get(m);
+};
+export const pulseBad = (k) => badOnes.forEach((h) => (h.emissiveIntensity = k));
 
 // each clutch and brake has its own actuator ring material: grey when open, red when it is holding
 for (const e of 'ABCDEFK') LOOK['elem' + e] = { c: 0x6b7074, m: 0.8, r: 0.35 };

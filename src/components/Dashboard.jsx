@@ -6,9 +6,9 @@ import Shifter from './Shifter.jsx';
 
 const n0 = (v) => Math.round(v).toLocaleString('en');
 const GAUGES = [
-  ['Boost', (E) => (E.boost * E.tune.boost).toFixed(2), 'bar', (E) => E.boost],
-  ['Torque', (E) => n0(Math.max(0, E.torque)), 'Nm', (E) => E.torque / 700],
-  ['Power', (E) => n0(Math.max(0, E.power)), 'PS', (E) => E.power / 600],
+  ['Boost', (E) => E.bar.toFixed(2), 'bar', (E) => E.bar / Math.max(1.5, E.tune.boost)],
+  ['Torque', (E) => n0(Math.max(0, E.torque)), 'Nm', (E) => E.torque / 1000],
+  ['Power', (E) => n0(Math.max(0, E.power)), 'PS', (E) => E.power / 800],
   ['Exhaust gas', (E) => n0(E.egt), '°C', (E) => E.egt / 1000],
   ['Oil pressure', (E) => E.oilP.toFixed(1), 'bar', (E) => E.oilP / 6],
   ['Coolant', (E) => n0(E.water), '°C', (E) => E.water / 120],
@@ -29,7 +29,8 @@ function Gauge({ name, read, unit, level }) {
 }
 
 export default function Dashboard() {
-  const on = useBench((s) => s.on);
+  const on = useBench((s) => s.on),
+    limit = useBench((s) => s.setup.limit);
   return (
     <section id="dash" aria-label="Controls and instruments">
       <button id="start" aria-pressed={on} onClick={bench.power}>
@@ -40,7 +41,7 @@ export default function Dashboard() {
         label="Rev counter"
         max={8000}
         major={1000}
-        red={7000}
+        red={limit - 200}
         unit="rpm"
         text={(v) => v / 1000}
         value={(E) => E.rpm}
