@@ -1,6 +1,6 @@
 # AMG V8 engine bench
 
-A Mercedes-AMG M178 V8 and its 7-speed dual-clutch gearbox, in React and three.js. Every part was modelled in Blender.
+A Mercedes-AMG M178 V8 with AMG's 9-speed MCT planetary gearbox, in React and three.js. Every part was modelled in Blender.
 
 ## Run it
 
@@ -29,6 +29,7 @@ Launch start: in D, hold the brake and the accelerator, then let go of the brake
 ## Where things are
 
 - `src/bench/sim.js` engine, gearbox and road model (ratios, torque curves, shift points)
+- `src/bench/gearsets.js` how the four planetary gearsets turn in each gear
 - `src/bench/stage.js` the 3D scene and all moving parts
 - `src/bench/sound.js` engine and shift sound, made in code
 - `src/bench/parts.js` the text for each component
@@ -36,4 +37,4 @@ Launch start: in D, hold the brake and the accelerator, then let go of the brake
 - `src/components/` the panels, dials, pedals and shifter
 - `src/assets/engine.bin` the Blender geometry, packed
 
-Unofficial teaching model. Power, torque, gear ratios and tyre size are published AMG GT figures. Drag, grip, pressures and temperatures are estimates.
+Unofficial teaching model. Power, torque and tyre size are published AMG GT figures. Gear ratios and final drive are the published AMG C 63 S figures. Drag, grip, pressures and temperatures are estimates.

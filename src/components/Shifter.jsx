@@ -1,6 +1,7 @@
 import { bench, Live, useBench } from '../bench/store.jsx';
+import { REV } from '../bench/sim.js';
 
-const gearText = (E) => (E.sel === 'N' ? 'N' : E.gear === 8 ? 'R' : String(E.shift ? E.shift.to : E.gear || 1));
+const gearText = (E) => (E.sel === 'N' ? 'N' : E.gear === REV ? 'R' : String(E.shift ? E.shift.to : E.gear || 1));
 const status = (E) =>
   E.state === 'cranking'
     ? 'Starting'
@@ -18,7 +19,9 @@ const status = (E) =>
                 ? 'Neutral'
                 : E.sel === 'R'
                   ? 'Reverse'
-                  : `${E.sel === 'M' ? 'Manual' : 'Automatic'}${E.pre ? `, ${E.pre} is ready` : ''}`;
+                  : E.sel === 'M'
+                    ? 'Manual, 9-speed'
+                    : 'Automatic, 9-speed';
 
 export default function Shifter() {
   const sel = useBench((s) => s.sel);

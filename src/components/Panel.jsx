@@ -92,9 +92,10 @@ function Home() {
       </dl>
       <h3>About this model</h3>
       <p className="note">
-        An unofficial teaching model, built part by part in Blender. Bore, stroke, bank angle, power, torque, gear ratios and tyre size
-        follow the real AMG GT. Shapes and layouts are simplified, the drive shaft is shortened, and pressures, temperatures, drag and grip
-        are estimates from a simulation.
+        An unofficial teaching model, built part by part in Blender. The engine follows the AMG GT’s M178: bore, stroke, bank angle, power
+        and torque. The gearbox is AMG’s 9-speed MCT, with the gear ratios and final drive of the AMG C 63 S. Shapes and layouts are
+        simplified, some links between the gearsets are left out so you can see in, the propeller shaft is shortened, and pressures,
+        temperatures, drag and grip are estimates from a simulation.
       </p>
     </>
   );

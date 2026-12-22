@@ -7,9 +7,11 @@ export const TUNES = {
 };
 export const REDLINE = 7200,
   IDLE = 750;
-// AMG SPEEDSHIFT DCT 7 in the AMG GT, published ratios. Gear 8 stands for reverse.
-export const RATIO = { 1: 3.4, 2: 2.19, 3: 1.63, 4: 1.29, 5: 1.03, 6: 0.84, 7: 0.63, 8: 2.79 },
-  FINAL = 3.67;
+// AMG SPEEDSHIFT MCT 9G, published AMG C 63 S ratios. Gear 10 stands for reverse.
+export const REV = 10,
+  TOP = 9,
+  RATIO = { 1: 5.35, 2: 3.24, 3: 2.25, 4: 1.64, 5: 1.21, 6: 1.0, 7: 0.86, 8: 0.72, 9: 0.6, 10: 4.8 },
+  FINAL = 2.82;
 const TYRE = 0.342,
   MASS = 1720,
   G0 = 9.81,
@@ -61,7 +63,6 @@ export class Engine {
       sinceStart: 0,
       sel: 'N',
       gear: 0,
-      pre: 0,
       v: 0,
       brakePedal: 0,
       brake: 0,
@@ -121,15 +122,14 @@ export class Engine {
       this.gear = 0;
       this.shift = null;
       this.locked = false;
-      this.pre = 0;
     } else if (s === 'R') {
-      this.gear = 8;
+      this.gear = REV;
       this.locked = false;
       this.shift = null;
       this.events.push('clunk');
     } else if (was === 'N' || was === 'R') {
       let g = 1;
-      while (g < 7 && this.wheelRpm(g) > 4500) g++;
+      while (g < TOP && this.wheelRpm(g) > 4500) g++;
       this.gear = g;
       this.locked = false;
       this.shift = null;
@@ -138,7 +138,8 @@ export class Engine {
     return true;
   }
   shiftTo(to) {
-    if (!(this.gear >= 1 && this.gear <= 7) || this.shift || to < 1 || to > 7 || to === this.gear || this.state !== 'running') return false;
+    if (!(this.gear >= 1 && this.gear <= TOP) || this.shift || to < 1 || to > TOP || to === this.gear || this.state !== 'running')
+      return false;
     if (this.wheelRpm(to) > REDLINE - 100) {
       this.why = 'Refused: that gear would over-rev the engine';
       this.events.push('deny');
@@ -167,7 +168,7 @@ export class Engine {
       while (k > 1 && this.wheelRpm(k - 1) < 6200) k--;
       if (k < g) return void this.shiftTo(k);
     }
-    if (g < 7 && r > up && this.brake < 0.1 && this.wheelRpm(g + 1) > 1150) this.shiftTo(g + 1);
+    if (g < TOP && r > up && this.brake < 0.1 && this.wheelRpm(g + 1) > 1150) this.shiftTo(g + 1);
     else if (
       g > 1 &&
       r < Math.max(1150 + 2450 * th, this.brake > 0.4 ? 2100 : 0) &&
@@ -188,7 +189,7 @@ export class Engine {
   }
   drive(dt, T) {
     // T = engine torque at the crank in Nm
-    const dir = this.gear === 8 ? -1 : 1,
+    const dir = this.gear === REV ? -1 : 1,
       lim = (F) => {
         const c = Math.max(-GRIP, Math.min(GRIP, F));
         this.tcsOn = F > GRIP * 1.06;
@@ -224,7 +225,7 @@ export class Engine {
       return;
     }
     // clutch slipping: pulling away, or creeping
-    if (this.gear > 1 && this.gear < 8 && this.v < 3) {
+    if (this.gear > 1 && this.gear < REV && this.v < 3) {
       this.gear = 1;
       return;
     } // the gearbox goes back to first by itself
@@ -258,7 +259,7 @@ export class Engine {
     this.throttle += (pedal - this.throttle) * Math.min(1, dt * 14);
     if (this.state === 'cranking') {
       this.rpm += (230 + 25 * Math.sin(this.t * 26) - this.rpm) * Math.min(1, dt * 9);
-      if (this.t > 0.85) {
+      if (this.t > 0.6) {
         this.state = 'running';
         this.rpm = 420;
         this.sinceStart = 0;
@@ -332,10 +333,6 @@ export class Engine {
       }
     }
     this.torque += ((running ? (this.pull || inGear ? shaft : Math.min(brake, 1e4)) : 0) - this.torque) * Math.min(1, dt * 10);
-    if (this.gear >= 1 && this.gear <= 7) {
-      const g = this.gear;
-      if (!this.shift) this.pre = g === 1 ? 2 : g === 7 ? 6 : this.throttle > 0.15 && this.brake < 0.2 ? g + 1 : g - 1;
-    } else this.pre = 0;
     if (Math.abs(v0) < 0.05 && this.v >= 0.05 && this.throttle > 0.3) {
       this.timer = 0;
       this.t60 = null;

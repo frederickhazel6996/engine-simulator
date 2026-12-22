@@ -1,18 +1,11 @@
 // What each component is, what it does, and what its pieces are. live() rows read the running engine.
 const n = (v, d = 0) => v.toLocaleString('en', { minimumFractionDigits: d, maximumFractionDigits: d });
-import { RATIO, FINAL } from './sim.js';
+import { RATIO, FINAL, REV } from './sim.js';
+import { LOCKED } from './gearsets.js';
 const on = (E) => E.state === 'running',
-  inGear = (E) => E.gear >= 1 && E.gear <= 7,
-  axleRpm = (E) => ((Math.abs(E.v) / 0.342) * 30) / Math.PI;
-const mph = (E) => n(E.kmh / 1.609) + ' mph';
-const clutch = (E, odd) => {
-  const g = E.shift,
-    a = g ? g.to : E.gear,
-    mine = (g) => (g === 8 ? !odd : g % 2 === (odd ? 1 : 0));
-  if (!on(E) || !E.gear) return 'Open';
-  if (g) return mine(a) ? 'Closing' : 'Opening';
-  return !mine(a) ? 'Open' : E.locked ? 'Closed' : 'Slipping';
-};
+  axleRpm = (E) => ((Math.abs(E.v) / 0.342) * 30) / Math.PI,
+  mph = (E) => n(E.kmh / 1.609) + ' mph',
+  name = (g) => (g === REV ? 'Reverse' : String(g));
 export const COMPS = {
   turbo: {
     name: 'Turbocharger',
@@ -393,109 +386,107 @@ export const COMPS = {
   },
 
   gearbox: {
-    name: '7-speed gearbox',
+    name: '9-speed gearbox',
     group: 'Driveline',
-    text: 'The AMG GT carries its gearbox at the back of the car, joined to the rear axle, which helps balance the weight of the engine. It is really two gearboxes in one case. Odd gears run on one input shaft, even gears on the other, so the next gear is already engaged before the current one lets go.',
+    text: 'The AMG SPEEDSHIFT MCT 9G bolts straight to the engine. It has no pairs of gears that slide in and out. Four planetary gearsets sit in one line, and their teeth never come apart. To change gear, it only chooses which three of six clutches and brakes hold. Rings that are holding light up red.',
     live: [
-      [
-        'Gear',
-        (E) => (E.shift ? `${E.shift.from} to ${E.shift.to}` : E.sel === 'N' ? 'Neutral' : E.gear === 8 ? 'Reverse' : String(E.gear)),
-      ],
-      ['Next gear waiting', (E) => (E.pre ? String(E.pre) : 'None')],
+      ['Gear', (E) => (E.shift ? `${E.shift.from} to ${E.shift.to}` : E.sel === 'N' ? 'Neutral' : name(E.gear))],
+      ['Holding now', (E) => (LOCKED[E.shift ? E.shift.to : E.gear] || 'None').split('').join(E.gear ? ', ' : '')],
       ['Ratio, engine to wheels', (E) => (E.gear ? n(RATIO[E.gear] * FINAL, 2) + ' to 1' : 'None')],
       ['Output shaft', (E) => n(axleRpm(E) * FINAL) + ' rpm'],
     ],
     subs: {
-      casing: ['Gearbox case', 'Ribbed aluminium. It also holds the oil that cools and lubricates the gears.'],
-      input_odd: [
-        'Inner input shaft, odd gears',
-        'A long shaft that runs through the middle of the hollow one. It carries the small driving gears for 1, 3, 5 and 7.',
+      casing: ['Gearbox case', 'One aluminium casting. The wide front end covers the start clutch and bolts to the engine.'],
+      input: [
+        'Input shaft',
+        'Brings the drive from the start clutch. It turns the first sun gear, and runs right through the middle to the fourth planet carrier.',
       ],
-      input_even: ['Outer input shaft, even gears', 'A hollow shaft around the inner one. It drives 2, 4, 6 and reverse.'],
-      gear1: [
-        'First gear',
-        '3.40 to 1. The biggest driven gear, for pulling away. The engine turns 12.5 times for each turn of the wheels.',
+      set1: [
+        'Gearset 1',
+        'A sun gear in the middle, four planets around it on a carrier, and a ring with teeth on the inside. The sun has 46 teeth and the ring 98. The input shaft drives this sun.',
       ],
-      gear2: ['Second gear', '2.19 to 1.'],
-      gear3: ['Third gear', '1.63 to 1.'],
-      gear4: ['Fourth gear', '1.29 to 1.'],
-      gear5: ['Fifth gear', '1.03 to 1, so the shafts turn at nearly the same speed.'],
-      gear6: ['Sixth gear', '0.84 to 1. From here on, the output turns faster than the engine.'],
-      gear7: ['Seventh gear', '0.63 to 1. Keeps the engine quiet and saves fuel at a steady speed.'],
-      reverse: [
-        'Reverse gear and idler',
-        '2.79 to 1. One extra gear sits between the shafts. It flips the direction, so the wheels turn backwards.',
+      set2: ['Gearset 2', 'Sun 44 teeth, ring 100. Its carrier is joined to the ring of set 1, and its ring drives the sun of set 3.'],
+      set3: [
+        'Gearset 3',
+        'Sun 37 teeth, ring 83. Its carrier is the way out of the gearbox: whatever the gears do, this carrier turns the output shaft.',
       ],
-      output_odd: ['Output shaft, odd side', 'The driven gears spin freely on this shaft until a sleeve locks one to it.'],
-      output_even: ['Output shaft, even side', 'Both output shafts mesh with the same pinion shaft.'],
-      pinion: ['Pinion shaft', 'Collects the drive from both output shafts and takes it back to the differential.'],
-      sleeves: [
-        'Synchroniser sleeves',
-        'Each slides along its shaft to lock a gear in place. The brass rings rub first, so both parts reach the same speed before the teeth engage. Shift slowly and watch them move.',
+      set4: [
+        'Gearset 4',
+        'Sun 34 teeth, ring 86. Used from fourth gear up. It shares its sun shaft with set 3, and the input shaft turns its carrier.',
       ],
-      forks: ['Shift forks', 'Push the sleeves left or right on command from the hydraulics.'],
+      brakeA: ['Brake A', 'Holds the sun of set 2 still. In use in gears 1, 3, 5, 7, 9 and reverse.'],
+      brakeB: ['Brake B', 'Holds the ring of set 3 still. In use in gears 1 to 4 and reverse, where the car needs pulling power.'],
+      brakeC: [
+        'Brake C',
+        'Holds the carrier of set 1 still. In use in gears 8, 9 and reverse. With A and B it turns the direction around for reverse.',
+      ],
+      clutchD: ['Clutch D', 'Joins the ring of set 4 to the output. In use from gear 4 up.'],
+      clutchE: ['Clutch E', 'Joins the carrier of set 1 to the ring of set 2. In use in gears 1, 2, 6, 7 and 8.'],
+      clutchF: ['Clutch F', 'Joins the sun and the carrier of set 1, so the whole set turns as one block. In use in gears 2 to 6.'],
+      output: [
+        'Output drum and shaft',
+        'A drum that reaches around set 4 to the carrier of set 3, and takes the drive out to the propeller shaft.',
+      ],
       mechatronic: [
         'Control unit and valves',
-        'Hydraulic valves with their own computer. They choose the next gear early and swap the two clutches.',
+        'Electric valves send oil pressure to the six clutches and brakes. For most shifts one lets go while another takes hold.',
       ],
+      pan: ['Oil pan', 'Holds the oil that cools the gears and squeezes the clutches. The fins shed heat.'],
     },
   },
   clutch: {
-    name: 'Dual clutch',
+    name: 'Wet start clutch',
     group: 'Driveline',
-    text: 'Two clutches, one inside the other. The outer one drives the odd gears, the inner one the even gears. During a shift one opens while the other closes, so the push to the wheels hardly stops.',
+    text: 'Most automatics start off through a torque converter, where oil passes the drive along. AMG fits this stack of plates instead, running in oil. It is lighter and answers the accelerator sooner. It slips as you pull away, then locks.',
     live: [
-      ['Outer clutch, odd gears', (E) => clutch(E, true)],
-      ['Inner clutch, even gears', (E) => clutch(E, false)],
+      ['Clutch', (E) => (!on(E) || !E.gear ? 'Open' : E.locked || E.shift ? 'Closed' : E.clutch ? 'Slipping' : 'Open')],
       ['Grip, about', (E) => n(on(E) && E.gear ? E.clutch * 100 : 0) + ' %'],
+      ['Engine side', (E) => n(E.rpm) + ' rpm'],
+      ['Gearbox side', (E) => n(E.gear ? axleRpm(E) * FINAL * RATIO[E.gear] : 0) + ' rpm'],
     ],
     subs: {
-      basket: ['Clutch basket', 'Always turns with the engine. Its slots carry the outer edge of every second plate.'],
-      k1: [
-        'Outer plates',
-        'Friction plates and steel plates take turns in the stack. Oil pressure squeezes them together, and oil flow takes the heat away.',
+      drum: ['Clutch drum', 'Bolted to the flywheel, so it always turns with the engine. Its slots carry the steel plates.'],
+      steel: ['Steel plates', 'Turn with the engine.'],
+      friction: [
+        'Friction plates',
+        'Sit between the steel plates and turn with the gearbox. Oil flows between them to carry the heat away.',
       ],
-      hub1: ['Outer hub', 'Takes the drive from the outer plates to the inner input shaft.'],
-      k2: ['Inner plates', 'The same idea, in a smaller ring for the even gears.'],
-      hub2: ['Inner hub', 'Joined to the hollow input shaft.'],
-      pistons: [
-        'Pistons and return springs',
-        'Oil pushes these rings against the plates. The springs open the clutch again when the pressure drops.',
-      ],
+      hub: ['Hub', 'Carries the friction plates and passes the drive on.'],
+      piston: ['Piston', 'Oil pressure pushes this ring against the stack. It turns red as the clutch grips.'],
+      damper: ['Damper springs', 'Soak up the pulse of each firing cylinder before it reaches the gears.'],
     },
   },
   driveshaft: {
-    name: 'Torque tube and drive shaft',
+    name: 'Propeller shaft',
     group: 'Driveline',
-    text: 'Joins the engine at the front to the gearbox at the back. The shaft always turns at engine speed. The tube around it holds both ends rigidly in line. It is shortened here so that the whole powertrain fits in view.',
+    text: 'Carries the drive from the gearbox at the front to the final drive between the rear wheels. It turns slower than the engine in low gears, and faster than the engine in the top three. It is shortened here so that everything fits in view.',
     live: [
-      ['Shaft speed', (E) => n(E.rpm) + ' rpm'],
-      ['Torque carried', (E) => n(E.gear ? Math.max(0, E.torque) : 0) + ' Nm'],
+      ['Shaft speed', (E) => n(axleRpm(E) * FINAL) + ' rpm'],
+      ['Torque carried, about', (E) => n(E.gear && E.locked ? Math.max(0, E.torque) * RATIO[E.gear] : 0) + ' Nm'],
     ],
     subs: {
-      tube: ['Torque tube', 'A stiff aluminium housing bolted to the engine and the gearbox.'],
-      shaft: ['Carbon-fibre shaft', 'Carbon fibre is light and stiff, so the shaft adds little mass that the engine must speed up.'],
-      coupling: ['Flexible couplings', 'Rubber discs that take the sharp edge off each firing pulse.'],
-      bearing: ['Centre bearing', 'Stops the long shaft from whipping at high speed.'],
+      shaft: ['Shaft tube', 'A hollow tube is nearly as strong as a solid bar, and much lighter.'],
+      coupling: ['Flexible couplings', 'Rubber discs that take the sharp edge off changes in drive.'],
+      bearing: ['Centre bearing', 'Hangs in rubber from the floor of the car and keeps the shaft from whipping.'],
     },
   },
   diff: {
     name: 'Final drive and locking differential',
     group: 'Driveline',
-    text: 'Turns the drive through a right angle and slows it by 3.67 to 1. The differential lets the outer wheel turn faster in a bend. Clutch plates inside can lock both sides together when one wheel starts to spin.',
+    text: 'Turns the drive through a right angle and slows it by 2.82 to 1. The differential lets the outer wheel turn faster in a bend. Clutch plates inside can lock both sides together when one wheel starts to spin.',
     live: [
       ['Wheel speed', (E) => n(axleRpm(E)) + ' rpm'],
       ['Torque at the axle, about', (E) => n(E.gear && E.locked ? Math.max(0, E.torque) * RATIO[E.gear] * FINAL * 0.9 : 0) + ' Nm'],
       ['Traction control', (E) => (E.tcs > 0.04 ? 'Holding back power' : 'Not needed')],
     ],
     subs: {
-      pinion: ['Drive pinion', 'The small bevel gear on the end of the pinion shaft.'],
+      pinion: ['Drive pinion', 'The small bevel gear, driven by the propeller shaft.'],
       ring: ['Ring gear', 'The large bevel gear. Together with the pinion it sets the final drive ratio.'],
       carrier: ['Carrier', 'Bolted to the ring gear. It holds the small gears that share out the drive.'],
       spiders: ['Spider gears', 'Stay still on their pin when driving straight, and roll when one wheel must turn faster.'],
       side_gears: ['Side gears', 'One for each half shaft.'],
       lock: ['Locking clutch packs', 'On this car an electronic control presses them together. More pressure means more lock.'],
-      housing: ['Housing', 'Part of the gearbox unit, filled with its own oil.'],
+      housing: ['Housing', 'A separate aluminium case, filled with its own oil.'],
     },
   },
   halfshaft: {

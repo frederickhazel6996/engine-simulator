@@ -66,34 +66,22 @@ export function makeLoop(sr, rpm, load) {
   for (let i = 0; i < n; i++) out[i] = Math.tanh((2.4 * out[i]) / m);
   return out;
 }
-// Starter turning a cold V8: solenoid clack, then a heavy thud for every compression, with a soft gear whirr that
-// sags as each cylinder comes up on compression. Rendered once, faded out the moment the engine catches.
+// Starter turning the engine: a few soft, round pulses, one per compression, over a faint hum. No noise and no
+// distortion on purpose. It leads quietly into the engine's own sound.
 export function makeCrank(sr) {
-  const n = Math.round(sr * 1.3),
+  const n = Math.round(sr * 1.0),
     out = new Float32Array(n);
-  let seed = 11,
-    low = 0,
-    mid = 0,
-    turn = 0,
-    whirr = 0;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  let turn = 0,
+    hum = 0;
   for (let i = 0; i < n; i++) {
     const t = i / sr,
-      white = rnd(),
-      spin = 1 - Math.exp(-Math.max(0, t - 0.05) / 0.09); // starter comes up to speed
-    low += (white - low) * 0.022;
-    mid += (white - mid) * 0.11;
-    const ph = turn % 1, // 0..1 between compressions
-      squeeze = Math.exp(-(((ph - 0.9) / 0.13) ** 2)),
-      sag = 1 - 0.16 * squeeze;
-    turn += (13.5 * spin * (1 - 0.3 * squeeze)) / sr;
-    whirr += (2 * Math.PI * 236 * spin * sag) / sr;
-    const sec = ph * 0.074,
-      thud =
-        Math.sin(2 * Math.PI * (52 * sec + 1.1 * (1 - Math.exp(-sec / 0.012)))) * Math.exp(-sec / 0.034) + low * 5 * Math.exp(-sec / 0.02),
-      gear = (Math.sin(whirr) + 0.5 * Math.sin(2 * whirr + 0.4) + 0.22 * Math.sin(3 * whirr)) * (0.55 + 0.45 * squeeze),
-      clack = t < 0.09 ? (Math.sin(2 * Math.PI * 92 * t) * 0.9 + mid * 1.6) * Math.exp(-t / 0.014) : 0;
-    out[i] = 0.85 * Math.tanh(2.3 * (clack + spin * (0.95 * thud + 0.085 * gear + (mid - low) * 0.3 * (0.4 + 0.6 * squeeze))));
+      spin = 1 - Math.exp(-t / 0.1),
+      ph = turn % 1,
+      swell = Math.sin(Math.PI * ph) ** 2; // rounded pulse, no hard edge
+    turn += (12 * spin) / sr;
+    hum += (2 * Math.PI * 150 * spin * (1 - 0.05 * swell)) / sr;
+    const pulse = Math.sin(2 * Math.PI * 62 * t) + 0.45 * Math.sin(2 * Math.PI * 124 * t + 0.6);
+    out[i] = Math.min(1, t / 0.06) * (0.3 * swell * pulse + 0.05 * Math.sin(hum) + 0.02 * Math.sin(2 * hum));
   }
   return out;
 }
@@ -227,12 +215,21 @@ export class Sound {
     this.crank.s.stop(this.ctx.currentTime + fade * 6);
     this.crank = null;
   }
-  // the engine catches: a deep boom, a rasp from the open exhaust flaps, and a few uneven pops as it settles
+  // the engine catches: the engine's own voice swells in (see flare in update) over one smooth, deep push of air
   bark() {
-    this.crankStop(0.02);
-    this.burst(95, 0.5, 2.2, 'lowpass', 1.1, 48);
-    this.burst(300, 0.32, 1.1, 'lowpass', 1.3, 140);
-    this.burst(720, 0.2, 0.28, 'bandpass', 0.8, 380);
+    this.crankStop(0.05);
+    const c = this.ctx,
+      t = c.currentTime,
+      o = c.createOscillator(),
+      g = c.createGain();
+    o.frequency.setValueAtTime(78, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.45);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.4, t + 0.04);
+    g.gain.setTargetAtTime(0, t + 0.08, 0.13);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.9);
   }
   event(e, E) {
     if (!this.ctx) return;
@@ -274,7 +271,9 @@ export class Sound {
       set = (p, v) => p.setTargetAtTime(v, t, k),
       run = E.state === 'running' && !E.cut ? 1 : 0,
       on = E.throttle * 0.75 + E.boost * 0.4;
-    const flare = E.state === 'running' ? 0.85 * Math.max(0, 1 - E.sinceStart / 1.1) : 0; // full voice as it catches
+    const since = E.state === 'running' ? E.sinceStart : 9,
+      flare = 0.6 * Math.max(0, 1 - since / 1.3), // opens up as it catches, then settles
+      swell = Math.min(1, 0.15 + since / 0.22);
     const load = Math.min(1, on * 1.15 + flare);
     for (const l of this.layers) {
       const i = BASE.indexOf(l.rpm),
@@ -289,11 +288,11 @@ export class Sound {
     const rn = Math.min(1, r / 7200);
     set(this.sub.frequency, r / 30);
     set(this.sub2.frequency, r / 60);
-    set(this.subG.gain, E.state === 'running' ? run * (0.12 + 0.36 * load) : 0);
+    set(this.subG.gain, E.state === 'running' ? run * (0.12 + 0.36 * load) * swell : 0);
     set(this.lp.frequency, 420 + rn * 1900 + load * 4200 * (0.35 + rn));
     set(
       this.eng.gain,
-      (E.state === 'running' ? 1 : E.rpm > 40 && E.state === 'off' ? 0.12 : 0) * (run ? 0.3 + 0.42 * load + 0.22 * rn : 0.16),
+      (E.state === 'running' ? 1 : E.rpm > 40 && E.state === 'off' ? 0.12 : 0) * (run ? 0.3 + 0.42 * load + 0.22 * rn : 0.16) * swell,
     );
     set(this.intake.g.gain, run * (0.015 + 0.12 * load * rn));
     set(this.intake.bq.frequency, 380 + rn * 1500);

@@ -546,9 +546,19 @@ dd {
 .gears thead th {
   color: var(--dim);
 }
-.gears th:nth-child(3),
-.gears td:nth-child(3) {
-  width: 52%;
+.ranges th:nth-child(2),
+.ranges td:nth-child(2) {
+  width: 68%;
+}
+.holds td b {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.holds .now td b {
+  background: var(--red);
 }
 .gears :is(th, td):last-child {
   text-align: right;
@@ -585,11 +595,6 @@ dd {
 .gears .now i b {
   background: var(--red);
   opacity: 1;
-}
-.gears .pre i b {
-  background: none;
-  opacity: 1;
-  box-shadow: inset 0 0 0 2px var(--red);
 }
 @media (max-width: 1240px) {
   #app {

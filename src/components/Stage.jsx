@@ -124,7 +124,7 @@ export default function Stage() {
     <main id="stage">
       <canvas ref={canvas} tabIndex={0} aria-label="3D engine. Drag to turn, scroll to zoom, click a component to open it." />
       <div id="head">
-        <h1>Mercedes-AMG M178, 4.0 V8 biturbo</h1>
+        <h1>Mercedes-AMG 4.0 V8 biturbo, 9-speed</h1>
         <Hint />
       </div>
       {unit && (

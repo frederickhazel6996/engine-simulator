@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Engine, TUNES, FIRE, lift, PEAK } from './sim.js';
+import { LOCKED, MEMBER, MEMBERS, TEETH } from './gearsets.js';
 import { Sound } from './sound.js';
 import { COMPS } from './parts.js';
 import { loadPieces } from './pack.js';
-import { clip, uCut, uGlow, mat, mX, mG, mFade, hot } from './materials.js';
+import { clip, uCut, uGlow, mat, mX, mG, mFade, hot, elementColour } from './materials.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   D = Math.PI / 180;
@@ -31,8 +32,9 @@ export function createStage(store) {
     theta: 0,
     turboA: 0,
   };
-  const ang = { odd: 0, even: 0, out: 0, axle: 0, fan: 0 },
-    dog = new Array(9).fill(0); // shaft angles, and how far each gear's sleeve is home
+  const ang = { out: 0, axle: 0, fan: 0 },
+    mem = Object.fromEntries(MEMBERS.map((m) => [m, 0])), // angle of every sun, carrier and ring
+    held = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, K: 0 }; // how far each clutch or brake is closed // shaft angles, and how far each gear's sleeve is home
   let cv, R, ctl, box;
   const scene = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(32, 1, 0.1, 160);
@@ -131,7 +133,7 @@ export function createStage(store) {
     );
     m.rotation.x = -Math.PI / 2;
     m.rotation.z = Math.PI;
-    m.position.set(0, -4.06, -2);
+    m.position.set(0, -3.44, -2);
     m.receiveShadow = true;
     m.visible = false;
     scene.add(m);
@@ -181,7 +183,7 @@ export function createStage(store) {
     'alternator.housing',
     'accomp.body',
     'starter.motor',
-    'driveshaft.tube',
+    'gearbox.pan',
     'gearbox.casing',
     'diff.housing',
     'oiltank.shell',
@@ -437,11 +439,12 @@ export function createStage(store) {
     bu.objs[0].meshes[0].userData.cut = Object.assign(bm.material.clone(), { clippingPlanes: [clip] });
     belt = { tx, len: h.len };
     // the rest of the powertrain
-    const AXLE = [0, -0.62, -9.62];
-    unit('driveshaft', M(), V3(0, 0, -1.4));
-    unit('clutch', M(), V3(0, 0, -2.6));
-    unit('gearbox', M(), V3(0, 0, -3.9));
-    unit('diff', M(), V3(0, 0, -5.6));
+    const AXLE = [0, 0, -9.62]; // the final drive was modelled 0.62 lower; UP lifts it into line with the crank
+    const UP = [0, 0.62, 0];
+    unit('driveshaft', M(), V3(0, 0, -4.7));
+    unit('clutch', M(), V3(0, 0, -1.2));
+    unit('gearbox', M(), V3(0, 0, -3.5));
+    unit('diff', mv(...UP), V3(0, 0, -5.4));
     unit('oiltank', M(), V3(1.6, 0.3, -1.4));
     unit('radiator', M(), V3(0, 0, 5.4));
     unit('ecu', M(), V3(-1.6, 1.3, -0.6));
@@ -450,7 +453,7 @@ export function createStage(store) {
         side = i ? 'left side' : 'right side';
       unit('mounts', i ? mirror(0, 0, 0) : M(), V3(s * 1.5, -1.6, 0), side);
       unit('airbox', i ? mirror(0, 0, -2 * STG) : M(), V3(s * 0.9, 3.6, 2.8), side);
-      unit('halfshaft', i ? mirror(0, 0, 0) : M(), V3(s * 1.5, 0, -5.6), side);
+      unit('halfshaft', (i ? mirror : mv)(...UP), V3(s * 1.5, 0, -5.6), side);
       unit('wheel', (i ? mirror : mv)(s * 4.55, AXLE[1], AXLE[2]), V3(s * 3.4, 0, -5.6), side);
     }
     for (const u of units) u.g.updateMatrixWorld(true);
@@ -560,33 +563,30 @@ export function createStage(store) {
           case 'pump':
             o.rotation.z = pump * r.d.dir + (r.d.dir > 0 ? Math.PI / 11 : 0);
             break;
-          case 'inO':
-            o.rotation.z = ang.odd;
+          case 'mem':
+            o.rotation.z = mem[r.d.m];
             break;
-          case 'inE':
-            o.rotation.z = ang.even;
+          case 'planet': {
+            const n = r.d.set,
+              [sun, ring] = TEETH[n],
+              c = mem['C' + n],
+              pl = (ring - sun) / 2;
+            o.position.set(r.d.cd * Math.cos(r.d.phi + c), r.d.cd * Math.sin(r.d.phi + c), r.pos.z);
+            o.rotation.z = ((sun + pl) * c - sun * mem['S' + n]) / pl;
+            moved = true;
             break;
-          case 'gear':
-            o.rotation.z = r.d.g === 8 ? (ang.even * r.d.na) / r.d.nb : (-(r.d.g % 2 ? ang.odd : ang.even) * r.d.na) / r.d.nb;
-            break;
-          case 'idler':
-            o.rotation.z = (-ang.even * r.d.na) / r.d.nb;
-            break;
-          case 'out':
-            o.rotation.z = ang.out;
+          }
+          case 'elem':
+            o.position.copy(r.pos);
+            o.position.z += (r.d.el === 'K' ? 0.025 : -0.03) * held[r.d.el];
+            o.rotation.z = r.d.el === 'K' ? -thR : r.d.m ? mem[r.d.m] : 0;
+            moved = true;
             break;
           case 'pin':
             o.rotation.z = -ang.out;
             break;
           case 'axle':
             o.rotation.x = ang.axle;
-            break;
-          case 'sleeve':
-          case 'fork':
-            if (r.anim === 'sleeve') o.rotation.z = ang.out;
-            o.position.copy(r.pos);
-            o.position.z += 0.07 * (dog[r.d.a] - dog[r.d.b]);
-            moved = true;
             break;
           case 'fan':
             o.rotation.z = ang.fan;
@@ -636,33 +636,26 @@ export function createStage(store) {
   // turn the gearbox, final drive and wheels together, from road speed
   function driveline(dt) {
     const g = E.gear,
-      to = E.shift?.to,
-      pre = E.pre,
+      h = E.shift,
       k = dt * S.speed,
       axle = E.v / 0.342,
-      out = (axle * 40) / 11,
-      teeth = byTeeth;
-    ang.axle = (ang.axle + axle * k) % (2 * Math.PI * 11 * 40);
+      out = (axle * 48) / 17;
+    ang.axle = (ang.axle + axle * k) % (2 * Math.PI * 17 * 48);
     ang.out += out * k;
-    let odd = 0,
-      even = 0;
-    for (const q of [pre, to, g])
-      if (q && teeth[q]) {
-        const [na, nb] = teeth[q];
-        if (q === 8) even = (out * nb) / na;
-        else if (q % 2) odd = (-out * nb) / na;
-        else even = (-out * nb) / na;
-      }
-    ang.odd += odd * k;
-    ang.even += even * k;
-    for (let q = 1; q < 9; q++) {
-      const want = q === g || q === to || (q === pre && E.sel !== 'N') ? 1 : 0;
-      dog[q] += (want - dog[q]) * Math.min(1, dt * 16);
+    // while shifting, the members glide from one gear's speeds to the next
+    const from = MEMBER[h ? h.from : g],
+      to = MEMBER[h ? h.to : g],
+      x = h ? Math.min(1, h.t / h.dur) : 1;
+    if (from) for (const m of MEMBERS) mem[m] -= out * (from[m] + (to[m] - from[m]) * x) * k;
+    const locked = LOCKED[h ? h.to : g] || '';
+    for (const e in held) {
+      const want = e === 'K' ? (g ? E.clutch : 0) : locked.includes(e) ? 1 : 0;
+      held[e] += (want - held[e]) * Math.min(1, dt * 14);
+      elementColour(e, held[e]);
     }
     ang.fan += (E.state === 'running' ? 6 + clamp((E.water - 86) / 10) * 30 : 0) * dt * Math.max(0.12, S.speed);
     road.t.offset.y = (road.t.offset.y + ((E.v * k * 10) / 30) * 4) % 1;
   }
-  let byTeeth = {};
   // ---------- what is shown
   function dress() {
     const cut = S.view === 'cut' && !S.unit;
@@ -826,7 +819,7 @@ export function createStage(store) {
     const car = S.scope === 'car',
       c = sun.shadow.camera,
       s = car ? 12 : 7;
-    floor.position.y = car ? -4.05 : -1.75;
+    floor.position.y = car ? -3.43 : -1.75;
     sun.position.set(5, car ? 16 : 11, car ? 5 : 7);
     sun.target.position.set(0, 0, car ? -2.5 : 0);
     Object.assign(c, { left: -s, right: s, top: s + 1, bottom: -s + 1 });
@@ -1036,7 +1029,6 @@ export function createStage(store) {
           .then(async (b) => {
             if (!alive || units.length) return;
             byUnit = b;
-            for (const o of b.gearbox) if (o.userData.anim === 'gear') byTeeth[o.userData.g] = [o.userData.na, o.userData.nb];
             build();
             dress();
             frame(shown(), homeDir());
@@ -1174,7 +1166,9 @@ export function createStage(store) {
       units,
       cam,
       ang,
-      dog,
+      mem,
+      held,
+
       advance,
       draw,
       dress,

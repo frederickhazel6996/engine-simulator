@@ -92,3 +92,20 @@ export const hot = (m) => {
   }
   return hi.get(m);
 };
+
+// each clutch and brake has its own actuator ring material: grey when open, red when it is holding
+for (const e of 'ABCDEFK') LOOK['elem' + e] = { c: 0x6b7074, m: 0.8, r: 0.35 };
+const OPEN = new THREE.Color(0x6b7074),
+  HELD = new THREE.Color(0xe01620);
+export function elementColour(e, k) {
+  for (const key of ['elem' + e, 'elem' + e + '|c']) {
+    const m = mats[key];
+    if (!m) continue;
+    for (const q of [m, hi.get(m)])
+      if (q) {
+        q.color.lerpColors(OPEN, HELD, k);
+        q.metalness = 0.8 - 0.6 * k;
+        q.emissive.copy(HELD).multiplyScalar((q === m ? 0.35 : 0.8) * k);
+      }
+  }
+}
