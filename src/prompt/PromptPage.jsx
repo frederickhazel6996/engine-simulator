@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import prompt from './prompt.txt?raw';
+import { AMG } from '../shared/routes.js';
 import shot from '../assets/bench.jpg';
 
-const ENGINE = location.protocol === 'file:' ? 'index.html' : '/';
+const ENGINE = AMG;
 
 const NEED = [
   ['A coding agent', 'Claude Code, or another agent that can run commands and read screenshots.'],

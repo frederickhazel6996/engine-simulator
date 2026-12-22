@@ -2,17 +2,18 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// `npm run build` writes two self-contained pages that open with a double click: dist/index.html (the engine)
-// and dist/prompt.html (served at /prompt). A single-file build takes one page at a time, so it runs twice.
+// `npm run build` writes one self-contained page per route, so each engine loads only itself and every page also opens
+// with a double click. A single-file build takes one page at a time, so it runs once for each: index (the picker), amg,
+// raptor and prompt.
 export default defineConfig(({ mode }) => {
-  const prompt = mode === 'prompt';
+  const page = ['amg', 'raptor', 'prompt'].includes(mode) ? mode : 'index';
   return {
     plugins: [react(), viteSingleFile()],
     assetsInclude: ['**/*.bin'],
     build: {
       chunkSizeWarningLimit: 20000,
-      emptyOutDir: !prompt,
-      rollupOptions: { input: prompt ? 'prompt.html' : 'index.html' },
+      emptyOutDir: page === 'index',
+      rollupOptions: { input: page + '.html' },
     },
   };
 });

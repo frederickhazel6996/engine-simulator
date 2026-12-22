@@ -138,7 +138,7 @@ input[type='range'] {
   display: block;
 }
 #back,
-#snd {
+#corner > * {
   position: absolute;
   top: 14px;
   border: 0;
@@ -150,8 +150,21 @@ input[type='range'] {
   font-size: 15px;
   font-weight: 500;
 }
-#snd {
+#corner {
+  position: absolute;
+  top: 14px;
   right: 14px;
+  display: flex;
+  gap: 8px;
+}
+#corner > * {
+  position: static;
+  display: grid;
+  place-content: center;
+  text-decoration: none;
+}
+#corner > :hover {
+  background: #0f1112;
 }
 #back {
   left: 16px;
@@ -1047,8 +1060,15 @@ dd {
   #back {
     top: 12px;
   }
-  #snd {
+  #corner {
     top: 12px;
+    right: 12px;
+    gap: 6px;
+    flex-direction: column;
+  }
+  #corner > * {
+    padding: 0 10px;
+    font-size: 14px;
   }
   .seg button {
     padding: 0 8px;

@@ -26,8 +26,18 @@ const LOOK = {
   pcb: { c: 0x1d7a45, m: 0.1, r: 0.45 },
   disc: { c: 0x85888b, m: 0.7, r: 0.42 },
   yellow: { c: 0xe0a010, m: 0.1, r: 0.4 },
+  // rocket engine
+  liner: { c: 0xc98a5c, m: 1, r: 0.34, hot: 1 },
+  jacket: { c: 0xb4b8bd, m: 1, r: 0.31 },
+  inconel: { c: 0x9b948b, m: 1, r: 0.42, g: 0.1 },
+  oxide: { c: 0x8794ad, m: 1, r: 0.38, g: 0.1 },
+  cobalt: { c: 0x2b4a94, m: 0.2, r: 0.42 },
+  white: { c: 0xdfe2e3, m: 0.05, r: 0.45 },
+  galv: { c: 0x5c6266, m: 0.7, r: 0.55, g: 0.06 },
 };
 export const mats = {};
+// colour of the piece under the pointer; a page may change it before anything is drawn
+export const accent = new THREE.Color(0xd4141c);
 export function mat(name, clipped, cool) {
   const k = name + (clipped ? '|c' : '') + (cool ? '|k' : '');
   if (mats[k]) return mats[k];
@@ -86,7 +96,7 @@ export const hot = (m) => {
     h.onBeforeCompile = m.onBeforeCompile;
     h.customProgramCacheKey = m.customProgramCacheKey;
     h.clippingPlanes = m.clippingPlanes;
-    h.emissive = new THREE.Color(0xd4141c);
+    h.emissive = accent.clone();
     h.emissiveIntensity = 0.42;
     hi.set(m, h);
   }

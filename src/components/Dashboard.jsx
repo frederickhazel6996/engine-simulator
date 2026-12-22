@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { bench, Live, useBench, useFrame } from '../bench/store.jsx';
-import Dial from './Dial.jsx';
+import Dial from '../shared/Dial.jsx';
 import Pedal from './Pedal.jsx';
 import Shifter from './Shifter.jsx';
 
@@ -37,6 +37,7 @@ export default function Dashboard() {
         {on ? 'Engine stop' : 'Engine start'}
       </button>
       <Dial
+        useFrame={useFrame}
         id="tach"
         label="Rev counter"
         max={8000}
@@ -48,6 +49,7 @@ export default function Dashboard() {
         read={(v) => (Math.round(v / 10) * 10).toLocaleString('en')}
       />
       <Dial
+        useFrame={useFrame}
         id="speedo"
         label="Speedometer"
         max={200}

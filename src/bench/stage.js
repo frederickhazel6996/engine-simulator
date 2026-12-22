@@ -10,6 +10,7 @@ import { LOCKED, MEMBER, MEMBERS, TEETH } from './gearsets.js';
 import { Sound } from './sound.js';
 import { COMPS } from './parts.js';
 import { loadPieces } from './pack.js';
+import engineFile from '../assets/engine.bin?url';
 import { bad, pulseBad, clip, uCut, uGlow, mat, mX, mG, mFade, hot, elementColour } from './materials.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -1344,7 +1345,7 @@ export function createStage(store) {
       });
       ro.observe(box);
       if (!units.length)
-        loadPieces((p) => store.set({ progress: p }), mat)
+        loadPieces(engineFile, (p) => store.set({ progress: p }), mat)
           .then(async (b) => {
             if (!alive || units.length) return;
             byUnit = b;

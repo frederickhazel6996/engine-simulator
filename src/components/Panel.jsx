@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { bench, Live, useBench } from '../bench/store.jsx';
 import { COMPS } from '../bench/parts.js';
+import { PROMPT } from '../shared/routes.js';
 import { TUNES } from '../bench/sim.js';
 import PressureChart from './PressureChart.jsx';
 import DynoCharts from './DynoCharts.jsx';
@@ -20,10 +21,8 @@ const GROUPS = Object.entries(COMPS).reduce((g, [k, c]) => {
   (g[c.group] ??= []).push(k);
   return g;
 }, {});
-// Opened by double click there is no server to resolve /prompt, so link to the file beside this one.
-const PROMPT = location.protocol === 'file:' ? 'prompt.html' : '/prompt';
 // The page only exists beside the full app, not when index.html is copied elsewhere or shown inside another page.
-const HAS_PROMPT = window.self === window.top && (location.protocol !== 'file:' || location.pathname.endsWith('/index.html'));
+const HAS_PROMPT = window.self === window.top && (location.protocol !== 'file:' || location.pathname.endsWith('/amg.html'));
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 const LiveRows = ({ rows }) =>

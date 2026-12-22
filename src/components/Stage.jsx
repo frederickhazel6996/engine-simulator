@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { bench, useBench, useFrame } from '../bench/store.jsx';
 import { COMPS } from '../bench/parts.js';
+import { ALONE, HOME } from '../shared/routes.js';
 import { FAULTS } from '../bench/faults.js';
 
 const Seg = ({ label, value, options, onPick }) => (
@@ -194,9 +195,12 @@ export default function Stage() {
               : 'Back to all parts'}
         </button>
       )}
-      <button id="snd" aria-pressed={sound} onClick={bench.sound}>
-        {sound ? 'Sound on' : 'Sound off'}
-      </button>
+      <div id="corner">
+        {ALONE && <a href={HOME}>All engines</a>}
+        <button aria-pressed={sound} onClick={bench.sound}>
+          {sound ? 'Sound on' : 'Sound off'}
+        </button>
+      </div>
       {ready && <Tools />}
       <Mark />
       <Tip />

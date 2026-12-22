@@ -1,8 +1,7 @@
-// Reads engine.bin: a gzip file with a JSON index followed by quantised geometry from Blender.
+// Reads a packed engine (engine.bin, raptor.bin): a gzip file with a JSON index followed by quantised geometry from Blender.
 import * as THREE from 'three';
-import url from '../assets/engine.bin?url';
 
-async function bytes(onProgress) {
+async function bytes(url, onProgress) {
   if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
   const res = await fetch(url);
   if (!res.ok) throw Error('engine file: ' + res.status);
@@ -20,8 +19,8 @@ async function bytes(onProgress) {
 }
 
 // Returns [{unit, sub, ex, anim, ...}, Object3D] for every modelled piece, grouped by unit.
-export async function loadPieces(onProgress, materialFor) {
-  let raw = await bytes(onProgress);
+export async function loadPieces(url, onProgress, materialFor) {
+  let raw = await bytes(url, onProgress);
   // some servers unpack gzip on the way
   if (raw[0] === 0x1f && raw[1] === 0x8b)
     raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

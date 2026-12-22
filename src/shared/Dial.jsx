@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { useFrame } from '../bench/store.jsx';
 
 const D = Math.PI / 180,
   A0 = -225,
@@ -7,8 +6,8 @@ const D = Math.PI / 180,
 const pol = (a, r) => [95 + r * Math.cos(a * D), 92 + r * Math.sin(a * D)];
 const arc = (a, b, r) => `M${pol(a, r)}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${pol(b, r)}`;
 
-// Round instrument. The needle is moved directly on each frame, so React does not re-render.
-export default function Dial({ id, label, max, major, minor = 2, red, value, read, unit, text = (v) => v }) {
+// Round instrument. useFrame comes from the engine it reads. The needle is moved directly on each frame, so React does not re-render.
+export default function Dial({ useFrame, id, label, max, major, minor = 2, red, value, read, unit, text = (v) => v }) {
   const needle = useRef(null),
     out = useRef(null),
     n = Math.round(max / major) * minor;
