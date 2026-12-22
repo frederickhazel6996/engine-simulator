@@ -68,6 +68,7 @@ export class Raptor {
     this.fuel = 0;
     this.gas = 0; // spin gas
     this.torch = 0;
+    this.purge = 0; // nitrogen sweeping the lines before start and after cutoff
     this.pbO = 0; // how well each preburner burns
     this.pbF = 0;
     this.after = 0; // methane still burning off after cutoff
@@ -111,6 +112,7 @@ export class Raptor {
       const t = this.t;
       go('gas', t < 1.5 ? 1 : 0, 0.08);
       go('torch', t > 0.7 && t < 2.2 ? 1 : 0, 0.05);
+      go('purge', t < 1.1 ? 1 : 0, 0.1);
       if (at(0.7)) this.events.push('torch');
       if (at(1.0)) this.events.push('preburn');
       if (at(1.2)) this.events.push('preburn');
@@ -132,12 +134,14 @@ export class Raptor {
       go('fuel', Math.sqrt(this.x), 0.08);
       go('torch', 0, 0.1);
       go('gas', 0, 0.1);
+      go('purge', 0, 0.1);
     } else {
       go('x', 0, 0.1);
       go('pbO', 0, 0.12);
       go('pbF', 0, 0.2);
       go('gas', 0, 0.1);
       go('torch', 0, 0.1);
+      go('purge', this.state === 'stopping' && this.t > 0.15 && this.ox > 0.03 ? 1 : 0, 0.12);
       go('ox', 0, 0.75);
       go('fuel', 0, 0.85);
       this.after = Math.max(0, this.after - dt / 2.2);

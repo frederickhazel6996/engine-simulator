@@ -14,7 +14,7 @@ export const store = createStore({
   slow: false,
   sound: true,
   mode: 'parts', // parts, flow, start or flight
-  kinds: { oxygen: true, oxgas: true, methane: true, warm: true, rich: true },
+  kinds: { oxygen: true, oxgas: true, methane: true, warm: true, rich: true, nitrogen: true },
   stop: null,
   alt: 0,
   climbing: false,

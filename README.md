@@ -1,12 +1,13 @@
 # Engine simulator
 
-Two engines you can run and take apart in the browser, in React and three.js. Every part was modelled in Blender.
+Three engines you can run and take apart in the browser, in React and three.js. Every part was modelled in Blender.
 
 | Route | Page |
 |---|---|
 | `/` | Pick an engine |
 | `/amg` | Mercedes-AMG M178 V8 with AMG's 9-speed MCT planetary gearbox |
 | `/raptor` | SpaceX Raptor 3 rocket engine |
+| `/airbus` | Rolls-Royce Trent XWB-84, the jet engine of the Airbus A350-900 |
 | `/prompt` | The prompt for building the V8, and how it was made |
 
 Each route is its own page, so an engine loads only itself.
@@ -59,14 +60,28 @@ Launch start: in D, hold the brake and the accelerator, then let go of the brake
 | Steer | ← → | round pad, drag to aim |
 | Back | Esc | Back |
 
-- **Parts** opens any of 17 components and takes it apart.
+- **Parts** opens any of 24 components and takes it apart.
 - **Flow** turns the shells to glass and shows both propellants moving.
 - **Start-up** lights the engine in slow motion, step by step.
 - **Flight** takes it from the pad to space, and the exhaust spreads as the air thins.
 
+## Fly the Airbus engine
+
+| Action | Key | On screen |
+|---|---|---|
+| Start, stop | E | round button |
+| Thrust, idle to take-off | ↑ ↓ | thrust lever |
+| Reverse thrust, on the ground | R | Reverse switch |
+| Back | Esc | Back |
+
+- **Parts** opens any of 31 components and takes it apart.
+- **Flow** turns the engine to glass and shows fan air, core air, fuel, hot gas, bleed air and oil. Open the reverser and the fan air turns round.
+- **Start-up** starts it at real speed, step by step.
+- **Flight** takes off, climbs to cruise, and comes back to land with reverse thrust.
+
 ## Where things are
 
-The picker is in `src/home/`, the Raptor in `src/raptor/`, and what both engines share in `src/shared/`. The V8:
+The picker is in `src/home/`, the Raptor in `src/raptor/`, the Airbus engine in `src/airbus/`, and what the engines share in `src/shared/`. The V8:
 
 - `src/bench/sim.js` engine, gearbox and road model (ratios, torque curves, shift points)
 - `src/bench/gearsets.js` how the four planetary gearsets turn in each gear
@@ -82,4 +97,6 @@ The picker is in `src/home/`, the Raptor in `src/raptor/`, and what both engines
 
 Unofficial teaching model. Power, torque and tyre size are published AMG GT figures. Gear ratios and final drive are the published AMG C 63 S figures. Drag, grip, pressures and temperatures are estimates, and so is everything the Garage and Diagnose tabs change.
 
-For the Raptor, thrust (250 tonnes at sea level), efficiency, mass, mixture and nozzle size are published figures. Chamber pressure is worked out from them. Temperatures and pump power are scaled from a published design study of a similar engine. The inner layout, pipe routes and start-up timing are not public, so those are simplified or estimated. The model is made by the Blender scripts in `raptor-source` beside this folder.
+For the Raptor, thrust (250 tonnes at sea level), efficiency, mass, mixture and nozzle size are published figures. Chamber pressure is worked out from them. Temperatures and pump power are scaled from a published design study of a similar engine. The inner layout, pipe routes and start-up timing are not public, so those are simplified or estimated. The real Raptor 3 hides much of its piping, wiring and sensors inside the metal; here they sit outside so they can be opened. The methane plumbing follows the Raptor 2 cycle diagram by NASASpaceFlight members on Wikimedia Commons, and the bell and flame colours follow photos there. The shock pattern in the flame is solved from the gas flow (`raptor-source/flame/jet.c`, packed by `bake.py` into `src/assets/jet.bin`) for eight ratios of exhaust to air pressure. The model is made by the Blender scripts in `raptor-source` beside this folder.
+
+For the Trent XWB, thrust, shaft speeds and directions, stage counts, the 20 fuel nozzles, fan diameter and temperature limits come from its EASA type certificate (E.111). The 22 fan blades, bypass ratio, pressure ratio and airflow come from Rolls-Royce. The accessories and where they sit follow Rolls-Royce's under-cowl guide for mechanics. The look of the fan, spinner and intake follows a photo on Wikimedia Commons. Other blade counts, pipe routes and inner shapes are simplified. Everything between idle and take-off power, the flame temperature, reverse thrust and start timing are estimates. The model is made by the Blender scripts in `airbus-source` beside this folder.

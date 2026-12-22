@@ -1,6 +1,6 @@
 // Where the engine is: a test stand at dusk, then the sky all the way up to space.
 import * as THREE from 'three';
-export const GROUND = -13;
+export const GROUND = -19;
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 
 export function createPlace(scene, mat) {
@@ -187,12 +187,12 @@ void main(){vec3 v=normalize(d);
     [-24, 17],
     [26, 16],
   ]) {
-    add(new THREE.CylinderGeometry(0.12, 0.22, 17, 10), dark, X, GROUND + 8.5, Z);
-    for (const k of [-0.6, 0, 0.6]) add(new THREE.BoxGeometry(0.42, 0.42, 0.42), bulb, X + k, GROUND + 17, Z).castShadow = false;
+    add(new THREE.CylinderGeometry(0.12, 0.22, 25, 10), dark, X, GROUND + 12.5, Z);
+    for (const k of [-0.6, 0, 0.6]) add(new THREE.BoxGeometry(0.42, 0.42, 0.42), bulb, X + k, GROUND + 25, Z).castShadow = false;
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glare, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }),
     );
-    s.position.set(X, GROUND + 17, Z);
+    s.position.set(X, GROUND + 25, Z);
     s.scale.setScalar(6);
     s.raycast = () => {};
     pad.add(s);

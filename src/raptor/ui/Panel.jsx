@@ -62,9 +62,12 @@ function Parts() {
       <h3>About this model</h3>
       <p className="note">
         An unofficial teaching model, built part by part in Blender. SpaceX has not published Raptor’s inner layout, so the insides follow
-        how full-flow engines work, and pipe routes and piece counts are simplified. Thrust ({SPEC.thrust / 9.80665} tonnes at sea level),
-        efficiency (350 s), mass, mixture and nozzle size are published figures. Chamber pressure is worked out from them. Temperatures and
-        pump power come from a published design study of a similar engine. Start-up timing is an estimate.
+        how full-flow engines work, and pipe routes and piece counts are simplified. The methane pipes follow a diagram of Raptor 2 by
+        NASASpaceFlight members. The real Raptor 3 hides much of its piping, wiring and sensors inside the metal. They are on the outside
+        here so you can open them. The shock pattern in the flame is computed from the gas flow for each throttle setting and height. Thrust
+        ({SPEC.thrust / 9.80665} tonnes at sea level), efficiency (350 s), mass, mixture and nozzle size are published figures. Chamber
+        pressure is worked out from them. Temperatures and pump power come from a published design study of a similar engine. Start-up
+        timing is an estimate.
       </p>
     </>
   );
@@ -242,7 +245,7 @@ function Flight() {
       />
       <p>
         {alt < 1
-          ? 'At the pad, the air squeezes the exhaust. That makes the bright shock diamonds.'
+          ? 'At the pad, the air squeezes the exhaust. That makes the bright shock diamonds. Throttle down and they move closer together.'
           : alt < 25
             ? 'The exhaust now leaves at a higher pressure than the air outside, so it starts to fan out.'
             : 'With no air to hold it in, the exhaust opens into a huge, faint fan. Raptor Vacuum has a wider bell to make use of that.'}

@@ -28,12 +28,26 @@ const LOOK = {
   yellow: { c: 0xe0a010, m: 0.1, r: 0.4 },
   // rocket engine
   liner: { c: 0xc98a5c, m: 1, r: 0.34, hot: 1 },
+  bell: { c: 0x67635f, m: 0.88, r: 0.5, g: 0.07 },
   jacket: { c: 0xb4b8bd, m: 1, r: 0.31 },
   inconel: { c: 0x9b948b, m: 1, r: 0.42, g: 0.1 },
   oxide: { c: 0x8794ad, m: 1, r: 0.38, g: 0.1 },
   cobalt: { c: 0x2b4a94, m: 0.2, r: 0.42 },
   white: { c: 0xdfe2e3, m: 0.05, r: 0.45 },
   galv: { c: 0x5c6266, m: 0.7, r: 0.55, g: 0.06 },
+  // jet engine
+  titan: { c: 0x8f9297, m: 1, r: 0.33 },
+  ti_blue: { c: 0x8890a3, m: 1, r: 0.32 },
+  nickel: { c: 0xa59b8d, m: 1, r: 0.38 },
+  blade: { c: 0xb9bbbd, m: 1, r: 0.27 },
+  paint: { c: 0xe9ecee, m: 0.05, r: 0.36 },
+  wing: { c: 0xc6cbd0, m: 0.1, r: 0.42 },
+  lip: { c: 0xcfd2d6, m: 1, r: 0.2 },
+  liner_g: { c: 0x9da1a4, m: 0.1, r: 0.72 },
+  tile: { c: 0xb39a78, m: 0.45, r: 0.6 },
+  primer: { c: 0x8f9a6c, m: 0.1, r: 0.6 },
+  green: { c: 0x1f8a4c, m: 0.3, r: 0.4 },
+  orange: { c: 0xe8742a, m: 0.05, r: 0.5 },
 };
 export const mats = {};
 // colour of the piece under the pointer; a page may change it before anything is drawn

@@ -6,4 +6,5 @@ export const ALONE = window.self === window.top;
 export const HOME = to(''),
   AMG = to('amg'),
   RAPTOR = to('raptor'),
+  AIRBUS = to('airbus'),
   PROMPT = to('prompt');

@@ -6,7 +6,7 @@ import { loadPieces } from '../bench/pack.js';
 import { accent, clip, hot, mFade, mG, mat, mX, uCut, uGlow } from '../bench/materials.js';
 import { createFlow } from './flow.js';
 import { COMPS, LABELS } from './parts.js';
-import { createPlace } from './place.js';
+import { createPlace, GROUND } from './place.js';
 import { createPlume } from './plume.js';
 import { Raptor, STEPS } from './sim.js';
 import { Sound } from './sound.js';
@@ -40,6 +40,14 @@ const OUT = {
   'igniter#2': [2.5, 0.2, -2.3],
   'igniter#3': [0.7, 0.2, -2.3],
   ecu: [-2.0, -0.5, 0],
+  oxduct: [0, 0.9, -2.6],
+  'valve#4': [0, 0.9, -3.8],
+  film: [0, -1.5, 0],
+  purge: [-1.3, -0.7, 2.4],
+  sensors: [0.6, 0.2, 3.4],
+  exciter: [-0.6, 1.9, 1.3],
+  bleed: [0.3, -1.6, 2.4],
+  dock: [-1.9, 2.3, 1.5],
   gimbal: [0, 3.2, 0],
   'tvc#0': [-1.9, 1.6, 0],
   'tvc#1': [0, 1.8, 2.0],
@@ -47,18 +55,37 @@ const OUT = {
 // outer shells that turn to glass
 const HOUSE = new Set(
   (
-    'nozzle.jacket nozzle.hoops nozzle.saddle nozzle.liner nozzle.channels nozzle.collector nozzle.exitring injector.manifold injector.dome injector.face oxpump.housing oxpump.inlet ' +
-    'oxpb.can fuelpump.housing fuelpump.collector fuelpump.inlet fuelpb.can fuelpb.head fuelpb.duct hotduct.duct mainline.pipe return.tofuel return.toox loxline.pipe ' +
+    'nozzle.jacket nozzle.inletring nozzle.bellring nozzle.saddle nozzle.liner nozzle.channels nozzle.collector nozzle.exitring injector.manifold injector.dome injector.face oxpump.housing oxpump.inlet oxduct.duct oxduct.flanges film.ring film.feed bleed.oxygen bleed.methane purge.lines ' +
+    'oxpb.can fuelpump.housing fuelpump.collector fuelpump.inlet fuelpb.can fuelpb.head fuelpb.duct hotduct.duct mainline.pipe return.tofuel return.frombell return.toox loxline.pipe ' +
     'valve.body press.oxtap press.fueltap ecu.case spin.bottle spin.oxgas spin.fuelgas gimbal.cone gimbal.yoke'
   ).split(' '),
 );
 // never cut: they turn, or are too small to be worth it
 const WHOLE = new Set(
-  'oxpump.turbine oxpump.shaft oxpump.impeller oxpump.inducer oxpump.bearings fuelpump.turbine fuelpump.shaft fuelpump.impeller1 fuelpump.impeller2 fuelpump.inducer fuelpump.bearings'.split(
+  'oxpump.turbine oxpump.shaft oxpump.impeller oxpump.inducer oxpump.bearings fuelpump.turbine fuelpump.shaft fuelpump.impeller1 fuelpump.impeller2 fuelpump.inducer fuelpump.bearings oxpump.seals fuelpump.seals'.split(
     ' ',
   ),
 );
-const WHOLECOMP = new Set(['igniter', 'tvc', 'ecu', 'spin', 'press', 'valve', 'stand', 'return', 'mainline', 'loxline']);
+const WHOLECOMP = new Set([
+  'igniter',
+  'tvc',
+  'ecu',
+  'spin',
+  'press',
+  'valve',
+  'stand',
+  'return',
+  'mainline',
+  'loxline',
+  'oxduct',
+  'purge',
+  'sensors',
+  'exciter',
+  'bleed',
+  'dock',
+]);
+// small pieces spread over the engine: they open in place, with a ghost of the rest around them
+const GHOST = new Set(['sensors', 'exciter', 'purge', 'bleed', 'dock']);
 const HOME = V3(0.62, 0.16, 1);
 const DIRS = {
   nozzle: V3(0.5, 0.12, 1),
@@ -75,6 +102,14 @@ const DIRS = {
   press: V3(-0.6, 0.3, -1),
   gimbal: V3(0.6, 0.5, 1),
   ecu: V3(-1, 0.3, 0.6),
+  oxduct: V3(-0.8, 0.3, -1),
+  film: V3(0.5, 0.6, 1),
+  purge: V3(-0.6, 0.35, 1),
+  sensors: V3(0.5, 0.25, 1),
+  exciter: V3(0.2, 0.35, 1),
+  bleed: V3(0.3, 0.15, 1),
+  dock: V3(-0.7, 0.6, 1),
+  'valve#4': V3(-1, 0.3, -0.7),
   'valve#0': V3(0.7, 0.3, 1),
   'valve#1': V3(1, 0.3, -0.8),
   'valve#2': V3(-0.8, 0.3, -1),
@@ -145,9 +180,9 @@ export function createStage(store) {
   sun.position.set(9, 15, 12);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 12, bottom: -20, near: 1, far: 60 });
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 12, bottom: -26, near: 1, far: 60 });
   sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = 0.12;
   const rim = new THREE.DirectionalLight(0xff8a4a, 1.5);
   rim.position.set(-12, 5, 6);
   scene.add(sun, sun.target, rim);
@@ -195,6 +230,7 @@ export function createStage(store) {
     }
     flow = createFlow(body);
     plume = createPlume(body);
+    scene.add(plume.splash);
     place = createPlace(scene, mat);
   }
   const tq = new THREE.Quaternion(),
@@ -252,7 +288,7 @@ export function createStage(store) {
     for (const u of units) {
       const foc = S.unit === u,
         stand = u.comp === 'stand';
-      u.g.visible = stand ? !S.unit && !S.flight && S.ex < 0.02 && S.explode === 0 : foc || !S.unit || fade > 0;
+      u.g.visible = stand ? !S.unit && !S.flight && S.ex < 0.02 && S.explode === 0 : foc || !S.unit || fade > 0 || GHOST.has(S.unit.comp);
       for (const r of u.objs)
         for (const m of r.meshes) {
           const d = m.userData;
@@ -273,6 +309,8 @@ export function createStage(store) {
           if (lit || (S.hover && pick && S.hover.u === u && k !== mG && (!S.unit || S.hover.r.sub === r.sub)))
             if (k.isMeshStandardMaterial) k = hot(k);
           m.material = k;
+          // fully inside the solid jacket, so there is nothing to see and nothing to flicker through it
+          m.visible = !(u.comp === 'nozzle' && r.sub === 'channels' && !S.unit && S.view === 'solid' && !glassy());
           // the bell's inner layers sit right behind the jacket, where their shadows would show through as streaks
           m.castShadow = shadow && !(u.comp === 'nozzle' && !foc && (r.sub === 'liner' || r.sub === 'channels'));
           d.pick = pick;
@@ -319,7 +357,7 @@ export function createStage(store) {
           ? []
           : S.flight
             ? [V3(-3 - 13 * e * e, -8 - 10 * e, 0), V3(3 + 13 * e * e, -8 - 10 * e, 0)]
-            : [V3(0, -8.5, 0)];
+            : [V3(0, -12.5, 0)];
     frame(
       units.filter((u) => u.comp !== 'stand').map((u) => u.g),
       dir,
@@ -345,7 +383,7 @@ export function createStage(store) {
       S.back = S.unit ? S.back : S.explode;
       S.unit = u;
       S.open = 0;
-      S.openT = 1;
+      S.openT = GHOST.has(u.comp) ? 0 : 1;
       fade = calm ? 0 : 1;
     }
     S.sub = sub;
@@ -515,7 +553,7 @@ export function createStage(store) {
     S.open += (S.openT - S.open) * Math.min(1, real * 6);
     if (fade > 0) {
       fade = Math.max(0, fade - real * 2.6);
-      mFade.uniforms.o.value = fade * 0.3;
+      mFade.uniforms.o.value = Math.max(fade * 0.3, S.unit && GHOST.has(S.unit.comp) ? 0.22 : 0);
       if (!fade) dress();
     }
     const flat = S.unit || S.ex > 0.02;
@@ -545,16 +583,22 @@ export function createStage(store) {
     }
     const show = !S.unit && S.ex < 0.02 && S.explode === 0;
     flow.update(real * (S.slow ? 0.5 : 1), E, S.flow && show ? store.get().kinds : null);
-    plume.update(dt, E, cam, show, (S.view !== 'solid' || S.flow) && show);
+    plume.update(dt, E, cam, show, (S.view !== 'solid' || S.flow) && show, S.flight);
     place.update(real, E, show, S.flight, cam);
     place.pad.visible &&= show;
     sun.intensity = 1.0 + (S.flight ? 1.8 * clamp(E.alt / 60) : 0);
-    R.toneMappingExposure += ((show ? 1.05 : 1.6) - R.toneMappingExposure) * Math.min(1, real * 5); // a brighter room to study parts in
+    R.toneMappingExposure += ((show ? 1.05 - 0.55 * E.x : 1.6) - R.toneMappingExposure) * Math.min(1, real * 5); // a brighter room to study parts in, and like a camera, less light when the flame is bright
   }
   const off = V3();
   function draw() {
     ctl.update();
-    if (!S.flight && !S.unit && cam.position.y < -12.3) cam.position.y = -12.3; // stay above the ground
+    if (!S.flight && !S.unit && cam.position.y < GROUND + 0.7) cam.position.y = GROUND + 0.7; // stay above the ground
+    // keep depth exact when far away, or thin walls flicker
+    const near = clamp(cam.position.distanceTo(ctl.target) * 0.03, 0.02, 1);
+    if (Math.abs(near - cam.near) > cam.near * 0.05) {
+      cam.near = near;
+      cam.updateProjectionMatrix();
+    }
     pose();
     for (const f of frameFns) f(E);
     // the whole picture trembles a little while it burns
@@ -607,7 +651,7 @@ export function createStage(store) {
       S.explode = 0;
       S.slow = true;
       S.view = 'xray';
-      Object.assign(E, { state: 'off', x: 0, ox: 0, fuel: 0, pbO: 0, pbF: 0, gas: 0, torch: 0, after: 0 });
+      Object.assign(E, { state: 'off', x: 0, ox: 0, fuel: 0, pbO: 0, pbF: 0, gas: 0, torch: 0, purge: 0, after: 0 });
       seen = -2;
       E.start();
       dress();

@@ -5,6 +5,7 @@ const COLD = '#4f8dff',
   RICH = '#ff9d2e',
   LOX = '#c9ecff',
   OXG = '#ff6f8f',
+  N2 = '#c79bff',
   FIRE = '#ffd9a0';
 export const KINDS = {
   oxygen: ['Liquid oxygen', LOX],
@@ -12,6 +13,7 @@ export const KINDS = {
   methane: ['Liquid methane', COLD],
   warm: ['Warm methane', WARM],
   rich: ['Methane-rich gas', RICH],
+  nitrogen: ['Nitrogen purge', N2],
 };
 const FX = 1.35,
   TAU = Math.PI * 2;
@@ -44,17 +46,35 @@ function routes() {
   around(6, (a) =>
     add(
       'oxygen',
-      [
-        at(0.12, a, 6.0),
-        at(0.14, a + 1, 5.82),
-        at(0.17, a + 2, 5.66),
-        at(0.36, a + 2.8, 5.5),
-        at(0.46, a + 3.2, 5.4),
-        at(0.3, a + 3.3, 5.33),
-      ],
+      [at(0.12, a, 6.0), at(0.14, a + 1, 5.82), at(0.17, a + 2, 5.66), at(0.36, a + 2.8, 5.5), at(0.58, a + 3.2, 5.5)],
       [LOX, LOX],
       { wide: 0.03, gap: 0.07 },
     ),
+  );
+  // round the scroll, through the main valve and into the preburner
+  for (const s of [-1, 1])
+    add(
+      'oxygen',
+      Array.from({ length: 10 }, (_, i) => at(0.6, Math.PI / 2 + (s * i * Math.PI) / 9, 5.5)),
+      [LOX, LOX],
+      { wide: 0.05, gap: 0.08 },
+    );
+  add(
+    'oxygen',
+    [
+      [0, 5.5, -0.6],
+      [0, 5.53, -0.84],
+      [0, 5.45, -1.03],
+      [0, 5.22, -1.1],
+      [0, 5.0, -1.04],
+      [0, 4.91, -0.86],
+      [0, 4.92, -0.5],
+    ],
+    [LOX, LOX],
+    { wide: 0.075, gap: 0.035, size: 1.2 },
+  );
+  around(6, (a) =>
+    add('oxygen', [at(0.46, a, 4.98), at(0.45, a, 5.2), at(0.36, a, 5.33), at(0.29, a, 5.28)], [LOX, LOX], { wide: 0.02, gap: 0.07 }),
   );
   around(8, (a) =>
     add(
@@ -127,36 +147,37 @@ function routes() {
       [1.72, 4.55, 0.9],
       [1.7, 4.35, 0.98],
       [1.55, 3.95, 1.0],
-      [1.28, 3.5, 0.92],
-      [1.02, 3.0, 0.76],
-      [0.93, 2.4, 0.61],
-      [1.08, 1.8, 0.7],
-      [1.2, 1.2, 0.79],
-      [1.26, 0.6, 0.83],
-      [1.24, 0.12, 0.81],
+      [1.22, 3.56, 0.88],
+      [0.82, 3.35, 0.58],
+      [0.38, 3.3, 0.25],
     ],
     [COLD, COLD],
     { wide: 0.04, gap: 0.08, size: 1.15 },
   );
-  const A = 0.58;
+  // in at the throat, round the ring, then up the chamber and down the bell
   for (const s of [-1, 1])
     add(
       'methane',
-      Array.from({ length: 12 }, (_, i) => at(1.4, A + (s * i * Math.PI) / 11.5, 0.11)),
+      Array.from({ length: 9 }, (_, i) => at(0.435, 0.578 + (s * i * Math.PI) / 8.4, 3.3)),
       [COLD, COLD],
-      { wide: 0.03, gap: 0.1 },
+      { wide: 0.04, gap: 0.08 },
     );
-  around(18, (a) =>
+  const wall = (a, y0, y1, n) =>
+    Array.from({ length: n }, (_, i) => at(bell(y0 + ((y1 - y0) * i) / (n - 1)) + 0.03, a, y0 + ((y1 - y0) * i) / (n - 1)));
+  around(12, (a) => add('warm', wall(a, 3.32, 3.98, 6), [COLD, WARM], { wide: 0.012, gap: 0.11, size: 0.8, slow: 0.8 }));
+  around(12, (a) => add('methane', wall(a, 3.28, 0.06, 16), [COLD, WARM], { wide: 0.012, gap: 0.14, size: 0.85, slow: 0.8 }));
+  around(12, (a) => add('warm', wall(a, 0.06, 2.52, 12), [WARM, WARM], { wide: 0.012, gap: 0.14, size: 0.85, slow: 0.8 }), Math.PI / 12);
+  for (const s of [-1, 1])
     add(
       'warm',
-      Array.from({ length: 18 }, (_, i) => {
-        const y = 0.12 + (i / 17) * 3.86;
-        return at(bell(y) + 0.025, a, y);
-      }),
-      [COLD, WARM],
-      { wide: 0.012, gap: 0.13, size: 0.85, slow: 0.8 },
-    ),
-  );
+      Array.from({ length: 9 }, (_, i) => at(0.78, -1.03 + s * (Math.PI - (i * Math.PI) / 8), 2.52)),
+      [WARM, WARM],
+      { wide: 0.03, gap: 0.1 },
+    );
+  add('warm', [at(0.78, -1.03, 2.52), at(0.95, -1.03, 2.57), [0.66, 2.95, -1.02], [0.74, 3.5, -1.1], [0.82, 4.02, -1.02]], [WARM, WARM], {
+    wide: 0.025,
+    gap: 0.08,
+  });
   add(
     'warm',
     [
@@ -174,18 +195,20 @@ function routes() {
     { wide: 0.03, gap: 0.075 },
   );
   add(
-    'warm',
+    'methane',
     [
-      [-0.36, 3.98, -0.34],
-      [-0.6, 4.05, -0.5],
-      [-0.78, 4.3, -0.5],
-      [-0.8, 4.7, -0.42],
-      [-0.74, 5.1, -0.32],
-      [-0.62, 5.33, -0.24],
-      [-0.4, 5.33, -0.17],
+      [1.1, 5.0, 0.3],
+      [1.0, 5.02, 0.5],
+      [0.82, 5.12, 0.58],
+      [0.62, 5.2, 0.46],
+      [0.46, 5.215, 0.29],
     ],
-    [WARM, WARM],
-    { wide: 0.015, gap: 0.08, size: 0.75 },
+    [COLD, COLD],
+    {
+      wide: 0.015,
+      gap: 0.07,
+      size: 0.75,
+    },
   );
   around(4, (a) =>
     add(
@@ -226,6 +249,60 @@ function routes() {
   around(8, (a) =>
     add('rich', [at(0.5, a, 4.24), at(0.36, a, 4.24), at(0.24, a, 4.22), at(0.2, a, 4.13)], [RICH, RICH], { wide: 0.03, gap: 0.08 }),
   );
+  // ---- a little methane peels off above the throat and hugs the wall all the way out
+  for (const k of [0, Math.PI]) {
+    const a = 1.75 + k;
+    add('warm', [at(0.53, a, 3.97), at(0.62, a + 0.03, 3.9), at(0.625, a + 0.05, 3.74), at(0.54, a + 0.03, 3.61)], [WARM, WARM], {
+      wide: 0.012,
+      gap: 0.06,
+      size: 0.8,
+    });
+    for (const s of [-1, 1])
+      add(
+        'warm',
+        Array.from({ length: 7 }, (_, i) => at(0.515, a + (s * i * Math.PI) / 12, 3.6)),
+        [WARM, WARM],
+        { wide: 0.015, gap: 0.09, size: 0.7 },
+      );
+  }
+  around(16, (a) =>
+    add(
+      'warm',
+      [at(0.5, a, 3.6), at(bell(3.52) - 0.05, a, 3.53), ...[3.3, 3.0, 2.5, 1.8, 1.0, 0.1].map((y) => at(bell(y) - 0.07, a, y))],
+      [WARM, FIRE],
+      { wide: 0.012, gap: 0.12, size: 0.7, quick: 1.6 },
+    ),
+  );
+  // ---- nitrogen, only before the start and after cutoff
+  for (const p of [
+    [
+      [-0.7, 6.26, 0.66],
+      [-0.76, 5.9, 0.76],
+      [-0.8, 5.2, 0.82],
+      [-0.72, 4.62, 0.74],
+      [-0.52, 4.52, 0.58],
+    ],
+    [
+      [-0.46, 4.44, 0.63],
+      [-0.44, 4.33, 0.6],
+      [-0.36, 4.24, 0.48],
+      [-0.2, 4.2, 0.26],
+    ],
+    [
+      [-0.38, 4.44, 0.64],
+      [-0.3, 4.4, 0.62],
+      [-0.24, 4.47, 0.52],
+      [-0.18, 4.53, 0.36],
+    ],
+    [
+      [-0.3, 4.5, 0.74],
+      [-0.05, 4.44, 0.86],
+      [0.45, 4.46, 0.84],
+      [0.95, 4.6, 0.62],
+      [1.12, 4.72, 0.33],
+    ],
+  ])
+    add('nitrogen', p, [N2, N2], { wide: 0.012, gap: 0.05, size: 0.85 });
   // ---- both, burning
   around(12, (a) => {
     const k = 0.35 + 0.4 * ((a * 7.3) % 1);
@@ -282,9 +359,9 @@ export function createFlow(parent) {
       for (const r of list) {
         const ox = r.kind === 'oxygen' || r.kind === 'oxgas',
           spin = ox ? E.ox : E.fuel,
-          lit = r.kind === 'fire' ? E.x : r.kind === 'oxgas' ? E.pbO : r.kind === 'rich' ? E.pbF : 1;
+          lit = r.kind === 'fire' ? E.x : r.kind === 'oxgas' ? E.pbO : r.kind === 'rich' ? E.pbF : r.kind === 'nitrogen' ? E.purge : 1;
         if (lit < 0.04 || (on[r.kind] === false && r.kind !== 'fire')) continue;
-        const v = (0.12 + 2.2 * spin) * (spin > 0.01 ? 1 : 0) * (r.quick || 1) * (r.slow || 1);
+        const v = (r.kind === 'nitrogen' ? 1.1 : (0.12 + 2.2 * spin) * (spin > 0.01 ? 1 : 0)) * (r.quick || 1) * (r.slow || 1);
         r.at = (r.at + (dt * v) / r.len) % 1;
         for (let k = 0; k < r.n; k++, i++) {
           const u = (r.at + k / r.n) % 1,
@@ -321,6 +398,14 @@ export const STOPS = [
     (E) => n0(E.oxygen) + ' kg/s',
   ],
   [
+    'Main oxygen valve',
+    'One big valve meters all of the oxygen on its way from the pump to the preburner.',
+    [0, 5.2, -0.9],
+    [-1, 0.25, -0.8],
+    3.4,
+    (E) => n0((E.open || 0) * 100) + ' % open',
+  ],
+  [
     'Oxygen preburner',
     'All of it is warmed with a trace of methane, and the gas spins the turbine just below.',
     [0, 5.0, 0],
@@ -338,7 +423,7 @@ export const STOPS = [
   ],
   [
     'Cooling the bell',
-    'Cold methane runs down to the exit, then up through the walls, and picks up heat on the way.',
+    'Cold methane enters at the throat, the hottest spot, and splits. Some climbs round the chamber. The rest runs down the bell and back up.',
     [0, 1.9, 0],
     [0.9, 0.1, 1],
     10,
@@ -359,6 +444,14 @@ export const STOPS = [
     [0.35, 0.1, 1],
     3,
     (E) => n0(E.flow) + ' kg/s',
+  ],
+  [
+    'Film cooling',
+    'A little methane slips in through small holes above the throat and slides along the wall. It keeps the hottest spot cooler, and burns orange at the edge of the flame.',
+    [0, 3.6, 0],
+    [0.5, 0.35, 1],
+    3.6,
+    (E) => (E.x > 0.05 ? 'Flowing' : 'No flow'),
   ],
   [
     'Throat and bell',

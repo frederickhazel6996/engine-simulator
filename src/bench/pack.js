@@ -18,12 +18,16 @@ async function bytes(url, onProgress) {
   return new Uint8Array(await new Blob(out).arrayBuffer());
 }
 
+export async function unzipped(url, onProgress = () => {}) {
+  const raw = await bytes(url, onProgress);
+  // some servers unpack gzip on the way
+  if (raw[0] !== 0x1f || raw[1] !== 0x8b) return raw;
+  return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+
 // Returns [{unit, sub, ex, anim, ...}, Object3D] for every modelled piece, grouped by unit.
 export async function loadPieces(url, onProgress, materialFor) {
-  let raw = await bytes(url, onProgress);
-  // some servers unpack gzip on the way
-  if (raw[0] === 0x1f && raw[1] === 0x8b)
-    raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const raw = await unzipped(url, onProgress);
   const buf = raw.buffer,
     head = new DataView(buf),
     len = head.getUint32(4, true),

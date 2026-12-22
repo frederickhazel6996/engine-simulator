@@ -20,13 +20,17 @@ export const COMPS = {
       liner: ['Copper liner', 'The hot side. Copper alloy moves heat into the methane fast enough to survive a flame of about 3,300 °C.'],
       channels: [
         'Cooling channels',
-        '180 fins here, with methane running between them from the exit up to the chamber. The real count is not public.',
+        '180 fins here, with methane running between them. In the bell it goes down one channel and back up another. The real count is not public.',
       ],
-      jacket: ['Outer jacket', 'Closes the channels and holds the pressure of the methane.'],
-      hoops: ['Stiffening hoops', 'Keep the thin bell round while the exhaust pushes it unevenly during start-up.'],
-      exitring: ['Lower manifold', 'Spreads the incoming methane evenly to every channel.'],
+      jacket: ['Outer jacket', 'Closes the channels and holds the pressure of the methane. On a real Raptor this is dark, smooth metal.'],
+      inletring: [
+        'Throat manifold',
+        'Cold methane arrives here, at the hottest spot, then splits: up round the chamber and down the bell.',
+      ],
+      bellring: ['Bell manifold', 'Gathers the methane that has been down the bell and back.'],
+      exitring: ['Lower rim', 'Where the methane turns round and heads back up.'],
       saddle: ['Throat jacket', 'Extra metal and ribs round the throat, where heat and load are highest.'],
-      collector: ['Upper manifold', 'Gathers the methane once it has cooled the walls, and sends it to the preburners.'],
+      collector: ['Upper manifold', 'Gathers the methane that has cooled the chamber, and sends it to the methane preburner.'],
     },
   },
   injector: {
@@ -43,6 +47,17 @@ export const COMPS = {
       elements: ['Coaxial elements', 'Oxygen-rich gas comes down the middle tube and methane-rich gas swirls round it.'],
       manifold: ['Methane gas ring', 'Feeds methane-rich gas to every element from all sides.'],
       dome: ['Oxygen dome', 'Takes the oxygen-rich gas straight from the turbine above, with no pipe between them.'],
+    },
+  },
+  film: {
+    name: 'Film cooling',
+    group: G1,
+    text: 'The wall just above the throat takes the most heat of all. A thin film of methane is let in there and slides along the wall, between the metal and the flame. How much Raptor uses is not public.',
+    live: [['State', (E) => (E.x > 0.05 ? 'Flowing' : 'No flow')]],
+    subs: {
+      ring: ['Film ring', 'Spreads the methane evenly round the chamber.'],
+      jets: ['Small holes', '48 here, angled down along the wall.'],
+      feed: ['Feed lines', 'Take a little methane from the upper manifold.'],
     },
   },
   oxpump: {
@@ -62,6 +77,7 @@ export const COMPS = {
       shaft: ['Shaft', 'Joins the turbine at the bottom to the pump at the top.'],
       bearings: ['Bearings', 'Ceramic balls, cooled by the propellant itself.'],
       stator: ['Nozzle vanes', 'Fixed blades that turn the gas so it hits the turbine at the right angle.'],
+      seals: ['Shaft seals', 'Brass rings with sharp teeth, so little oxygen leaks down the shaft.'],
       turbine: ['Turbine', 'Oxygen-rich gas from the preburner spins it, then carries on down into the main chamber.'],
     },
   },
@@ -75,6 +91,7 @@ export const COMPS = {
     ],
     subs: {
       can: ['Burner ring', 'The flame wraps round the pump shaft.'],
+      ring: ['Methane ring', 'Shares out the little methane this burner needs.'],
       injector: ['Injector ring', '120 small elements mix the methane in evenly, so no spot runs hot.'],
     },
   },
@@ -95,6 +112,7 @@ export const COMPS = {
       housing: ['Housing', 'Holds both pump stages. The pipe on its side carries methane from the first to the second.'],
       shaft: ['Shaft', 'One solid shaft from turbine to inducer.'],
       bearings: ['Bearings', 'Run in methane, not oil.'],
+      seals: ['Shaft seals', 'Keep each pump stage and the turbine at their own pressure.'],
       stator: ['Nozzle vanes', 'Aim the gas at the turbine blades.'],
       turbine: ['Turbine', 'Spun by methane-rich gas from its preburner.'],
       collector: ['Turbine casing', 'Leads gas in round the edge, and out at the bottom to the main injector.'],
@@ -126,6 +144,16 @@ export const COMPS = {
       feed: ['Gas lines', 'One thin line for oxygen and one for methane.'],
     },
   },
+  oxduct: {
+    name: 'Oxygen main duct',
+    group: G3,
+    text: 'Carries all of the liquid oxygen from its pump, through the main valve, to the oxygen preburner. On the real engine this is a short passage inside the casting. Here it is a loop, so you can see it.',
+    live: [['Flow', (E) => n0(E.oxygen) + ' kg/s']],
+    subs: {
+      duct: ['Duct', 'Wide, because more than half a tonne goes through every second.'],
+      flanges: ['Flanges', 'Bolted here so it comes apart. Raptor 3 welds or prints most joints like these.'],
+    },
+  },
   hotduct: {
     name: 'Hot gas duct',
     group: G3,
@@ -136,17 +164,18 @@ export const COMPS = {
   mainline: {
     name: 'Methane main line',
     group: G3,
-    text: 'Carries cold methane from the pump to the bottom of the bell. The route here is simplified.',
+    text: 'Carries cold methane from the pump to the throat, the spot that needs cooling most. This follows a diagram of Raptor 2 drawn by NASASpaceFlight members.',
     live: [['Flow', (E) => n0(E.methane) + ' kg/s']],
-    subs: { pipe: ['Pipe', 'It hugs the bell, held by three clamps.'] },
+    subs: { pipe: ['Pipe', 'The main methane valve sits near its top.'] },
   },
   return: {
-    name: 'Warm methane lines',
+    name: 'Preburner methane lines',
     group: G3,
-    text: 'Methane that has cooled the engine comes back warm. Most goes to the methane preburner and a little to the oxygen one.',
+    text: 'Methane that has cooled the engine comes back warm and goes to the methane preburner. The oxygen preburner gets a little cold methane straight from the pump.',
     live: [['State', (E) => on(E, 'No flow', 'Warm, high pressure')]],
     subs: {
-      tofuel: ['To the methane preburner', 'The big share.'],
+      tofuel: ['To the methane preburner', 'The big share, from the chamber and the bell.'],
+      frombell: ['From the bell', 'Joins the pipe from the chamber.'],
       toox: ['To the oxygen preburner', 'Just enough to warm all of the oxygen.'],
     },
   },
@@ -189,6 +218,28 @@ export const COMPS = {
       fueltap: ['Methane line', 'Warm methane, up to the methane tank.'],
     },
   },
+  purge: {
+    name: 'Nitrogen purge',
+    group: G3,
+    text: 'Blows nitrogen through the engine before the start and after cutoff. It sweeps out leftover methane and oxygen, so they cannot meet where they should not.',
+    live: [['Purge', (E) => (E.purge > 0.3 ? 'Blowing' : 'Shut')]],
+    subs: {
+      block: ['Valve block', 'Shares out nitrogen from the rocket.'],
+      solenoids: ['Electric valves', 'One for each line.'],
+      lines: ['Purge lines', 'To the oxygen dome, the methane gas ring and the methane turbine.'],
+    },
+  },
+  bleed: {
+    name: 'Chill and drain lines',
+    group: G3,
+    text: 'Before a start, cold propellant trickles through both pumps to chill them, then leaves here. A warm pump would make the liquid boil. After a run they drain what is left.',
+    live: [['Valves', (E) => (E.state === 'off' || E.state === 'stopping' ? 'Open' : 'Shut')]],
+    subs: {
+      oxygen: ['Oxygen drain', 'From the oxygen pump.'],
+      methane: ['Methane drain', 'From the methane pump.'],
+      valves: ['Drain valves', 'Open to chill or drain, shut to run.'],
+    },
+  },
   gimbal: {
     name: 'Gimbal mount',
     group: G4,
@@ -229,9 +280,47 @@ export const COMPS = {
       harness: ['Wiring', 'Runs to the valves and pumps.'],
     },
   },
+  sensors: {
+    name: 'Sensors',
+    group: G4,
+    text: 'The engine computer’s eyes. It compares them many times a second and shuts the engine down if something looks wrong. Raptor 3 hides most of its sensors inside the metal. Here they sit on the outside.',
+    live: [
+      ['Chamber pressure', (E) => n0(E.pc) + ' bar'],
+      ['Oxygen-rich gas, estimated', (E) => n0(E.hotO) + ' °C'],
+      ['Methane-rich gas, estimated', (E) => n0(E.hotF) + ' °C'],
+    ],
+    subs: {
+      pressure: ['Pressure sensors', 'A thin metal skin bends as the pressure changes.'],
+      temperature: ['Temperature probes', 'Two joined metals make a tiny voltage that rises with heat.'],
+      speed: ['Speed sensors', 'Count the turns of each pump shaft.'],
+      vibration: ['Vibration sensors', 'Feel a rough burn or a worn bearing early.'],
+    },
+  },
+  exciter: {
+    name: 'Ignition boxes',
+    group: G4,
+    text: 'Turn the rocket’s electricity into the high voltage that makes the torch igniters spark.',
+    live: [['Spark', (E) => (E.torch > 0.4 ? 'On' : 'Off')]],
+    subs: {
+      box: ['Box', 'One for each preburner.'],
+      leads: ['Spark leads', 'Thickly insulated, one for each torch.'],
+    },
+  },
+  dock: {
+    name: 'Rocket connection',
+    group: G4,
+    text: 'Where the engine plugs into the rocket for power, data and gas. The two big propellant pipes join separately, at the pump inlets.',
+    live: [['Link', () => 'Connected']],
+    subs: {
+      plate: ['Plate', 'Holds the plugs in line, so they all join at once.'],
+      plugs: ['Plugs', 'Two for power and data, two for gas.'],
+      cable: ['Main cable', 'Runs to the engine computer.'],
+    },
+  },
 };
 export const LABELS = {
   'valve#0': 'main methane',
+  'valve#4': 'main oxygen',
   'valve#1': 'methane to its preburner',
   'valve#2': 'methane to the oxygen preburner',
   'valve#3': 'oxygen to the methane preburner',
