@@ -25,6 +25,7 @@ const LOOK = {
   cfrp: { c: 0x1b1d21, m: 0.45, r: 0.3 },
   pcb: { c: 0x1d7a45, m: 0.1, r: 0.45 },
   disc: { c: 0x85888b, m: 0.7, r: 0.42 },
+  blue: { c: 0x2a6fb8, m: 0.1, r: 0.4 },
   yellow: { c: 0xe0a010, m: 0.1, r: 0.4 },
   // rocket engine
   liner: { c: 0xc98a5c, m: 1, r: 0.34, hot: 1 },

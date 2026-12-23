@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build && vite build --mode amg && vite build --mode raptor && vite build --mode airbus && vite build --mode prompt",
+    "build": "vite build && vite build --mode amg && vite build --mode bmw && vite build --mode raptor && vite build --mode airbus && vite build --mode prompt",
     "preview": "vite preview --open"
   },
   "dependencies": {

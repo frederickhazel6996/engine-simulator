@@ -1,5 +1,6 @@
 # Refreshing or opening a route directly must serve a page, not Netlify's 404.
 /amg     /amg.html     200
+/bmw     /bmw.html     200
 /raptor  /raptor.html  200
 /airbus  /airbus.html  200
 /prompt  /prompt.html  200

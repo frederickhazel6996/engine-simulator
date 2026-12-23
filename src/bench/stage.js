@@ -27,7 +27,7 @@ export function createStage(store) {
     ex: 0,
     cut: 1.5,
     cutX: 0,
-    speed: 0.05,
+    speed: 1,
     unit: null,
     sub: null,
     open: 1,

@@ -15,7 +15,7 @@ export const store = createStore({
   sub: null,
   explode: 0,
   cut: 150,
-  speed: 0.05,
+  speed: 1,
   tune: 'gts',
   load: 0,
   sound: true,

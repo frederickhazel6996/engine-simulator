@@ -1,0 +1,13 @@
+/* BMW page: the same bench as the AMG, in blue. Red is kept for warnings. */
+:root {
+  --red: #0b77bd;
+  --redink: light-dark(#0a5f97, #7cc4f5);
+}
+#head #warn {
+  background: #c8141c;
+}
+.strain .over,
+.card.bad {
+  --red: #c8141c;
+  --redink: light-dark(#b30d15, #ff7a73);
+}
